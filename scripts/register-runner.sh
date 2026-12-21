@@ -17,6 +17,8 @@ TOOLS_IMAGE="registry.gitlab.com/mbabayev-devops/campus-portal/ci-tools:*"
 
 read -rsp "Build runner token (glrt-...): " BUILD_TOKEN; echo
 read -rsp "Deploy runner token (glrt-...): " DEPLOY_TOKEN; echo
+# Tokens pasted on Windows may carry a CR
+BUILD_TOKEN=${BUILD_TOKEN%$'\r'}; DEPLOY_TOKEN=${DEPLOY_TOKEN%$'\r'}
 for t in "$BUILD_TOKEN" "$DEPLOY_TOKEN"; do
   [[ "$t" == glrt-* ]] || { echo "That does not look like a runner token." >&2; exit 1; }
 done
