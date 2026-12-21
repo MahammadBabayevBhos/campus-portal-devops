@@ -18,8 +18,10 @@ class Settings:
 def load_settings() -> Settings:
     env = os.environ
     return Settings(
-        # Same naming as the backup tooling (DATABASE_*)
-        db_host=env["DATABASE_HOST"],
+        # DATABASE_HOST is the new name (same as the backup tooling); DB_HOST is
+        # still accepted because the running manifest and older pods use it.
+        # v1.2.0 required DATABASE_HOST only and crash-looped in production.
+        db_host=env.get("DATABASE_HOST") or env["DB_HOST"],
         db_port=int(env.get("DB_PORT", "5432")),
         db_name=env.get("DB_NAME", "portal"),
         db_user=env.get("DB_USER", "portal"),

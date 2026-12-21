@@ -194,10 +194,13 @@ smoke:production:
     - scripts/smoke.sh
     - scripts/verify.sh
 
+# No "needs" on purpose: when deploy fails, smoke is skipped, and a job that
+# needs a skipped job is skipped as well (that is how v1.2.0 stayed half-rolled
+# out until a manual rollback). As a plain stage job it runs whenever anything
+# earlier failed; rollback.sh only acts if this pipeline's images are live.
 rollback:production:
   stage: rollback
   extends: .cluster
-  needs: [deploy:production, smoke:production]
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: on_failure
