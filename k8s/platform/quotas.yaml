@@ -1,0 +1,85 @@
+# Quotas leave room for one extra pod during a rolling update (maxSurge: 1)
+# and for the autoscaler maximum (4 back-end pods).
+# services.nodeports: "0" makes it impossible to expose the back-end or DB outside the cluster.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tier-quota
+  namespace: portal-frontend
+spec:
+  hard:
+    pods: "6"
+    requests.cpu: "1"
+    requests.memory: 512Mi
+    limits.cpu: "2"
+    limits.memory: 1Gi
+    services.nodeports: "1"
+    services.loadbalancers: "0"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tier-quota
+  namespace: portal-backend
+spec:
+  hard:
+    pods: "8"
+    requests.cpu: "1500m"
+    requests.memory: 1Gi
+    limits.cpu: "4"
+    limits.memory: 2Gi
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tier-quota
+  namespace: portal-db
+spec:
+  hard:
+    pods: "4"
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.cpu: "2"
+    limits.memory: 2Gi
+    persistentvolumeclaims: "3"
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+# Defaults for any container that does not set its own requests/limits
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: portal-frontend
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+      default: {cpu: 250m, memory: 256Mi}
+      max: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: portal-backend
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+      default: {cpu: 250m, memory: 256Mi}
+      max: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-defaults
+  namespace: portal-db
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 64Mi}
+      default: {cpu: 250m, memory: 256Mi}
+      max: {cpu: "1", memory: 1Gi}

@@ -1,0 +1,58 @@
+# Database data lives on the master's NFS export, not on Worker 2's disk.
+# Retain: deleting the claim or the pod never deletes the data.
+# The claims are owned by Ansible (platform layer), so the pipeline cannot remove them.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: portal-postgres-data
+  labels: {app.kubernetes.io/part-of: campus-portal}
+spec:
+  capacity: {storage: 2Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-static
+  mountOptions: [nfsvers=4.1, hard, timeo=600, retrans=3]
+  nfs:
+    server: 192.168.111.10
+    path: /srv/nfs/campus/postgres
+  claimRef: {namespace: portal-db, name: postgres-data}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: portal-postgres-backups
+  labels: {app.kubernetes.io/part-of: campus-portal}
+spec:
+  capacity: {storage: 2Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs-static
+  mountOptions: [nfsvers=4.1, hard, timeo=600, retrans=3]
+  nfs:
+    server: 192.168.111.10
+    path: /srv/nfs/campus/backups
+  claimRef: {namespace: portal-db, name: postgres-backups}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: portal-db
+spec:
+  storageClassName: nfs-static
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+  volumeName: portal-postgres-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backups
+  namespace: portal-db
+spec:
+  storageClassName: nfs-static
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+  volumeName: portal-postgres-backups
