@@ -1,0 +1,104 @@
+# The GitLab pipeline deploys with this identity, not with cluster-admin.
+# It can roll application workloads in the three app namespaces and nothing else:
+# no Secrets, no namespaces, quotas, network policies or volumes.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gitlab-deployer
+  namespace: ci
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitlab-deployer-token
+  namespace: ci
+  annotations:
+    kubernetes.io/service-account.name: gitlab-deployer
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: portal-deployer
+rules:
+  - apiGroups: ["apps"]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: ["apps"]
+    resources: [replicasets, controllerrevisions]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [services, configmaps]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [pods, pods/log, events, endpoints, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: ["autoscaling"]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: ["batch"]
+    resources: [cronjobs]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: ["batch"]
+    resources: [jobs]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  # read-only, for the post-deploy requirement checks (scripts/verify.sh)
+  - apiGroups: [""]
+    resources: [resourcequotas, limitranges]
+    verbs: [get, list]
+  - apiGroups: ["networking.k8s.io"]
+    resources: [networkpolicies]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-deployer
+  namespace: portal-frontend
+subjects:
+  - {kind: ServiceAccount, name: gitlab-deployer, namespace: ci}
+roleRef:
+  {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: portal-deployer}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-deployer
+  namespace: portal-backend
+subjects:
+  - {kind: ServiceAccount, name: gitlab-deployer, namespace: ci}
+roleRef:
+  {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: portal-deployer}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-deployer
+  namespace: portal-db
+subjects:
+  - {kind: ServiceAccount, name: gitlab-deployer, namespace: ci}
+roleRef:
+  {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: portal-deployer}
+---
+# Read-only view of nodes for the post-deploy checks (placement, taints)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: portal-node-viewer
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: gitlab-deployer-node-viewer
+subjects:
+  - {kind: ServiceAccount, name: gitlab-deployer, namespace: ci}
+roleRef:
+  {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: portal-node-viewer}

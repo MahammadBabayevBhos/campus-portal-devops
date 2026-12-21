@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: portal-frontend
+  labels: {app: frontend}
+  annotations:
+    kubernetes.io/change-cause: "${CHANGE_CAUSE}"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10
+  minReadySeconds: 5
+  progressDeadlineSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}   # never fewer than 2 ready pods
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend, version: "${APP_VERSION}"}
+    spec:
+      # Worker 1 only: it carries the taint app=frontend:NoSchedule and the label app=frontend
+      nodeSelector: {app: frontend}
+      tolerations:
+        - {key: app, operator: Equal, value: frontend, effect: NoSchedule}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: nginx
+          image: ${FRONTEND_IMAGE}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: BACKEND_URL, value: "http://backend.portal-backend.svc.cluster.local:8000"}
+            - {name: DNS_RESOLVER, value: "kube-dns.kube-system.svc.cluster.local"}
+            - name: NODE_NAME
+              valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          lifecycle:
+            # Let the Service drop this pod before nginx stops (no failed requests during a rollout)
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: confd, mountPath: /etc/nginx/conf.d}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: confd, emptyDir: {}}
+---
+# NodePort with externalTrafficPolicy: Local -> only the node that runs a
+# front-end pod (Worker 1) answers on :30080
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: portal-frontend
+  labels: {app: frontend}
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector: {app: frontend}
+  ports:
+    - {name: http, port: 80, targetPort: http, nodePort: 30080}

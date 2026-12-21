@@ -1,0 +1,9 @@
+# Platform layer: applied by Ansible (cluster_config role), not by the pipeline.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - quotas.yaml
+  - network-policies.yaml
+  - rbac-deployer.yaml
+  - storage.yaml

@@ -1,0 +1,11 @@
+# Application layer: applied by the GitLab pipeline (scripts/deploy.sh).
+# ${FRONTEND_IMAGE}, ${BACKEND_IMAGE} and ${APP_VERSION} are filled in at deploy time.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: {app.kubernetes.io/part-of: campus-portal}
+    includeSelectors: false
+resources:
+  - database.yaml
+  - backend.yaml
+  - frontend.yaml

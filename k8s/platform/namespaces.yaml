@@ -1,0 +1,49 @@
+# One namespace per tier. Pod Security Admission blocks privileged pods in the app tiers.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portal-frontend
+  labels:
+    app.kubernetes.io/part-of: campus-portal
+    tier: frontend
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portal-backend
+  labels:
+    app.kubernetes.io/part-of: campus-portal
+    tier: backend
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portal-db
+  labels:
+    app.kubernetes.io/part-of: campus-portal
+    tier: database
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# node-exporter needs host access, so monitoring stays privileged
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: campus-portal
+    tier: monitoring
+    pod-security.kubernetes.io/enforce: privileged
+---
+# Holds only the identity the GitLab pipeline deploys with
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ci
+  labels:
+    app.kubernetes.io/part-of: campus-portal
+    pod-security.kubernetes.io/enforce: restricted
