@@ -103,6 +103,15 @@ def test_database_down_is_reported_not_crashed(db, client):
     assert client.get("/api/health/ready").status_code == 200
 
 
+def test_exam_schedule(client):
+    assert "exams" in client.get("/api/info").get_json()["features"]
+    data = client.get("/api/exams").get_json()
+    assert len(data["items"]) == 4
+    assert {"code", "course", "date", "room"} <= set(data["items"][0])
+    dates = [e["date"] for e in data["items"]]
+    assert dates == sorted(dates)
+
+
 def test_work_endpoint_is_bounded(client):
     data = client.get("/api/work?ms=5000").get_json()
     assert data["rounds"] > 0

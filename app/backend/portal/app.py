@@ -30,7 +30,35 @@ DB_UP = Gauge("portal_db_up", "1 if the API can reach PostgreSQL")
 APP_INFO = Info("portal_app", "Running portal version")
 
 # Optional features of this version; the web page shows a card only when listed here
-FEATURES: list[str] = []
+FEATURES: list[str] = ["exams"]
+
+# Winter exam session (published by the registrar's office)
+EXAMS = [
+    {
+        "code": "CE-401",
+        "course": "DevOps Engineering",
+        "date": "2027-01-11",
+        "room": "B-204",
+    },
+    {
+        "code": "CE-405",
+        "course": "Distributed Systems",
+        "date": "2027-01-14",
+        "room": "A-112",
+    },
+    {
+        "code": "CE-412",
+        "course": "Computer Networks II",
+        "date": "2027-01-18",
+        "room": "Lab 3",
+    },
+    {
+        "code": "CE-420",
+        "course": "Information Security",
+        "date": "2027-01-21",
+        "room": "A-112",
+    },
+]
 
 
 def create_app(settings=None, db=None):
@@ -135,6 +163,11 @@ def create_app(settings=None, db=None):
         except Exception as exc:  # noqa: BLE001
             return db_unavailable(exc)
         return jsonify(id=new_id, **served_by()), 201
+
+    @app.get("/api/exams")
+    def exams():
+        # Static timetable: no database change, so old and new pods can run side by side
+        return jsonify(items=EXAMS, **served_by())
 
     @app.post("/api/visits")
     def visits():
