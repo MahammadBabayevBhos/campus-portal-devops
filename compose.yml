@@ -1,0 +1,39 @@
+# Local run of the three tiers (same images as in Kubernetes):
+#   docker compose up --build   ->  http://localhost:8080
+name: campus-portal
+
+services:
+  frontend:
+    build:
+      context: app/frontend
+      args: {APP_VERSION: "${APP_VERSION:-dev}"}
+    ports: ["8080:8080"]
+    environment:
+      BACKEND_URL: http://backend:8000
+      DNS_RESOLVER: 127.0.0.11
+      NODE_NAME: compose
+    depends_on: [backend]
+
+  backend:
+    build:
+      context: app/backend
+      args: {APP_VERSION: "${APP_VERSION:-dev}"}
+    environment:
+      DB_HOST: postgres
+      DB_NAME: portal
+      DB_USER: portal
+      DB_PASSWORD: "${POSTGRES_PASSWORD:-local-dev-only}"
+      NODE_NAME: compose
+    depends_on: [postgres]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-local-dev-only}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
