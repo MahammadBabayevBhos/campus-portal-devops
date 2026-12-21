@@ -1,0 +1,68 @@
+# Download once on the control node (checksum-verified), then push to the nodes.
+# Nodes never fetch from GitHub or Docker Hub for the k3s system components.
+
+- name: Cache directory on the control node
+  ansible.builtin.file:
+    path: "{{ k3s_cache_dir }}/{{ k3s_version }}"
+    state: directory
+    mode: "0755"
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Download k3s binary and air-gap images (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ k3s_release_url }}/{{ item }}"
+    dest: "{{ k3s_cache_dir }}/{{ k3s_version }}/{{ item }}"
+    checksum: "sha256:{{ k3s_release_url }}/sha256sum-amd64.txt"
+    mode: "0644"
+  loop:
+    - k3s
+    - k3s-airgap-images-amd64.tar.zst
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Install k3s binary
+  ansible.builtin.copy:
+    src: "{{ k3s_cache_dir }}/{{ k3s_version }}/k3s"
+    dest: "{{ k3s_install_dir }}/k3s"
+    mode: "0755"
+  notify: Restart k3s
+
+- name: kubectl and crictl point to the k3s binary
+  ansible.builtin.file:
+    src: "{{ k3s_install_dir }}/k3s"
+    dest: "{{ k3s_install_dir }}/{{ item }}"
+    state: link
+  loop: [kubectl, crictl, ctr]
+
+- name: Air-gap image directory
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/images
+    state: directory
+    mode: "0755"
+
+- name: Pre-load system images (pause, coredns, metrics-server, ...)
+  ansible.builtin.copy:
+    src: "{{ k3s_cache_dir }}/{{ k3s_version }}/k3s-airgap-images-amd64.tar.zst"
+    dest: /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst
+    mode: "0644"
+
+- name: Config directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Pull Docker Hub images through a mirror (falls back to Docker Hub)
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/registries.yaml
+    content: |
+      # Managed by Ansible - local changes are overwritten
+      mirrors:
+        docker.io:
+          endpoint:
+            - "https://mirror.gcr.io"
+    mode: "0644"
+  notify: Restart k3s

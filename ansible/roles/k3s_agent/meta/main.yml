@@ -1,0 +1,5 @@
+dependencies:
+  - role: k3s_common
+    vars:
+      k3s_service_name: k3s-agent
+      k3s_mode: agent

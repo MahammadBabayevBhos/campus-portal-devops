@@ -1,0 +1,45 @@
+- name: Install NFS server
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+    state: present
+    lock_timeout: 120
+
+- name: Export root directory
+  ansible.builtin.file:
+    path: "{{ nfs_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Owned by the UID the pod runs as: with root_squash, root in a pod cannot chown on NFS
+- name: Data directories
+  ansible.builtin.file:
+    path: "{{ nfs_root }}/{{ item.name }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop: "{{ nfs_exports }}"
+
+- name: Exports drop-in directory
+  ansible.builtin.file:
+    path: /etc/exports.d
+    state: directory
+    mode: "0755"
+
+- name: Export only to the cluster nodes
+  ansible.builtin.copy:
+    dest: /etc/exports.d/campus.exports
+    content: |
+      # Managed by Ansible - local changes are overwritten
+      {{ nfs_root }} {% for h in groups['cluster'] %}{{ hostvars[h].ansible_host }}(rw,sync,no_subtree_check,root_squash) {% endfor %}
+
+    mode: "0644"
+  notify: Reload exports
+
+- name: NFS server is running
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    state: started
+    enabled: true

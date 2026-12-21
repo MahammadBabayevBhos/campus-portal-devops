@@ -1,0 +1,36 @@
+# Network
+master_ip: 192.168.111.10
+cluster_subnet: 192.168.111.0/24
+cluster_domain_suffix: campus.lab
+
+# archive.ubuntu.com times out on the campus network; the regional mirror works
+ubuntu_mirror: http://az.archive.ubuntu.com/ubuntu/
+
+# Kubernetes (k3s). Pinned on purpose: upgrades are a deliberate change, not a side effect.
+k3s_version: v1.37.4+k3s1
+k3s_install_dir: /usr/local/bin
+k3s_cache_dir: "{{ lookup('env', 'HOME') }}/.cache/campus-k3s"
+k3s_api_url: "https://{{ master_ip }}:6443"
+kubeconfig_path: "{{ lookup('env', 'HOME') }}/.kube/config"
+
+# Shared storage (NFS export on the master)
+nfs_root: /srv/nfs/campus
+nfs_exports:
+  - name: postgres
+    owner: 70        # postgres user in the postgres:*-alpine image
+    group: 70
+    mode: "0700"
+  - name: backups
+    owner: 70
+    group: 70
+    mode: "0750"
+
+# Kubelet reservations keep small nodes responsive under load (HPA demo)
+kubelet_system_reserved: cpu=200m,memory=256Mi
+kubelet_eviction_hard: memory.available<100Mi,nodefs.available<10%
+
+# Application namespaces
+ns_frontend: portal-frontend
+ns_backend: portal-backend
+ns_db: portal-db
+ns_monitoring: monitoring
