@@ -81,9 +81,11 @@ grafana:
   service:
     type: NodePort
     nodePort: 30300
+  # Grafana 13 sat at the old 320Mi limit and became unresponsive under memory
+  # pressure (readiness probe timeouts, alert rules not evaluated)
   resources:
-    requests: {cpu: 50m, memory: 128Mi}
-    limits: {memory: 320Mi}
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 512Mi}
   persistence:
     enabled: false                      # dashboards and alerts are provisioned from Git
   defaultDashboardsTimezone: browser
