@@ -1,0 +1,45 @@
+# Two synthetic checks through the front-end Service:
+#   home  - the page loads (front-end only)
+#   chain - front-end -> back-end -> PostgreSQL all answer
+# home up + chain down = LIMITED (e.g. Worker 2 maintenance)
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: portal
+  namespace: monitoring
+spec:
+  jobName: portal-probe
+  interval: 15s
+  module: http_2xx
+  prober:
+    url: blackbox.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - http://frontend.portal-frontend.svc/healthz
+        - http://frontend.portal-frontend.svc/api/health/deep
+      relabelingConfigs:
+        - sourceLabels: [__param_target]
+          regex: '.*/healthz'
+          targetLabel: check
+          replacement: home
+        - sourceLabels: [__param_target]
+          regex: '.*/api/health/deep'
+          targetLabel: check
+          replacement: chain
+---
+# Application metrics (/metrics on the API pods)
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: portal-backend
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [portal-backend]
+  selector:
+    matchLabels: {app: backend}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

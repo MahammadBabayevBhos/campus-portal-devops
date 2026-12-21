@@ -1,0 +1,77 @@
+- name: Helm download (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ helm_url }}"
+    dest: "{{ k3s_cache_dir }}/helm-{{ helm_version }}.tar.gz"
+    checksum: "sha256:{{ helm_url }}.sha256sum"
+    mode: "0644"
+
+- name: Helm install directory
+  ansible.builtin.file:
+    path: "/usr/local/lib/helm-{{ helm_version }}"
+    state: directory
+    mode: "0755"
+  become: true
+
+- name: Helm binary
+  ansible.builtin.unarchive:
+    src: "{{ k3s_cache_dir }}/helm-{{ helm_version }}.tar.gz"
+    dest: "/usr/local/lib/helm-{{ helm_version }}"
+    extra_opts: [--strip-components=1]
+    include: [linux-amd64/helm]
+    creates: "/usr/local/lib/helm-{{ helm_version }}/helm"
+  become: true
+
+- name: helm on the PATH
+  ansible.builtin.file:
+    src: "/usr/local/lib/helm-{{ helm_version }}/helm"
+    dest: /usr/local/bin/helm
+    state: link
+  become: true
+
+- name: Grafana admin login (from Ansible Vault)
+  ansible.builtin.shell: |
+    set -o pipefail
+    kubectl -n {{ ns_monitoring }} create secret generic grafana-admin \
+      --from-literal=admin-user=admin \
+      --from-literal=admin-password="$GRAFANA_PASSWORD" \
+      --dry-run=client -o yaml | kubectl apply -f -
+  args:
+    executable: /bin/bash
+  environment:
+    GRAFANA_PASSWORD: "{{ vault_grafana_admin_password }}"
+  register: grafana_secret
+  changed_when: "'unchanged' not in grafana_secret.stdout"
+  no_log: true
+
+- name: Prometheus, Grafana, kube-state-metrics, node-exporter
+  kubernetes.core.helm:
+    name: kps
+    chart_ref: kube-prometheus-stack
+    chart_repo_url: "{{ monitoring_repo }}"
+    chart_version: "{{ kps_chart_version }}"
+    release_namespace: "{{ ns_monitoring }}"
+    values_files: ["{{ monitoring_dir }}/kube-prometheus-stack.values.yaml"]
+    wait: true
+    wait_timeout: 15m
+
+- name: Blackbox exporter (synthetic checks of the portal)
+  kubernetes.core.helm:
+    name: blackbox
+    chart_ref: prometheus-blackbox-exporter
+    chart_repo_url: "{{ monitoring_repo }}"
+    chart_version: "{{ blackbox_chart_version }}"
+    release_namespace: "{{ ns_monitoring }}"
+    values_files: ["{{ monitoring_dir }}/blackbox-exporter.values.yaml"]
+    wait: true
+    wait_timeout: 5m
+
+- name: Compare probes, dashboard and alerts in Git with the cluster
+  ansible.builtin.command: kubectl diff -k {{ monitoring_dir }}
+  register: monitoring_diff
+  changed_when: false
+  failed_when: monitoring_diff.rc > 1    # 0 = same, 1 = differences
+
+- name: Probes, dashboard, alerts and alert receiver (from Git)
+  ansible.builtin.command: kubectl apply -k {{ monitoring_dir }}
+  when: monitoring_diff.rc == 1
+  changed_when: true

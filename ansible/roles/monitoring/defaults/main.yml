@@ -1,0 +1,7 @@
+helm_version: v4.3.3
+helm_url: "https://get.helm.sh/helm-{{ helm_version }}-linux-amd64.tar.gz"
+
+monitoring_repo: https://prometheus-community.github.io/helm-charts
+kps_chart_version: 96.9.1
+blackbox_chart_version: 12.1.1
+monitoring_dir: "{{ playbook_dir }}/../k8s/monitoring"

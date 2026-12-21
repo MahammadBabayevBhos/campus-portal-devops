@@ -1,0 +1,102 @@
+# kube-prometheus-stack, trimmed for a 3-node lab cluster.
+# Everything runs on the master, so monitoring keeps working while Worker 2 is
+# in maintenance. Alerting is done by Grafana (see alerts/), not Alertmanager.
+
+fullnameOverride: kps
+
+crds:
+  enabled: true
+
+defaultRules:
+  create: true
+  rules:
+    # k3s embeds these components; their metrics endpoints are not exposed
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+kubeEtcd: {enabled: false}
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+
+alertmanager:
+  enabled: false
+
+prometheusOperator:
+  nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 192Mi}
+  admissionWebhooks:
+    patch:
+      nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 3d
+    retentionSize: 2GB
+    resources:
+      requests: {cpu: 150m, memory: 400Mi}
+      limits: {memory: 900Mi}
+    # pick up every ServiceMonitor / Probe / rule in the cluster, not only the chart's own
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # local disk on the master (k3s local-path); Prometheus data must not live on NFS
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 4Gi}
+
+kube-state-metrics:
+  nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {memory: 128Mi}
+
+prometheus-node-exporter:
+  # runs on every node, including the tainted Worker 1
+  tolerations:
+    - operator: Exists
+  resources:
+    requests: {cpu: 20m, memory: 24Mi}
+    limits: {memory: 64Mi}
+
+grafana:
+  nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+  admin:
+    existingSecret: grafana-admin       # created by Ansible from the vault
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: NodePort
+    nodePort: 30300
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 320Mi}
+  persistence:
+    enabled: false                      # dashboards and alerts are provisioned from Git
+  defaultDashboardsTimezone: browser
+  grafana.ini:
+    analytics: {check_for_updates: false, reporting_enabled: false}
+    users: {default_theme: light}
+    dashboards: {default_home_dashboard_path: /tmp/dashboards/campus-portal-health.json}
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+    alerts:
+      enabled: true
+      label: grafana_alert
+      searchNamespace: monitoring

@@ -1,0 +1,221 @@
+{
+  "uid": "campus-portal-health",
+  "title": "Campus Portal — Health",
+  "description": "Is the portal up for students, and is the cluster healthy? Top row: one tile per service, green = OK.",
+  "tags": ["campus-portal"],
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": {"from": "now-30m", "to": "now"},
+  "schemaVersion": 39,
+  "editable": true,
+  "graphTooltip": 1,
+  "annotations": {
+    "list": [
+      {
+        "name": "Rollouts",
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "enable": true,
+        "iconColor": "#7C3AED",
+        "expr": "changes(kube_deployment_status_observed_generation{namespace=~\"portal-.*\"}[1m]) > 0",
+        "step": "30s",
+        "titleFormat": "Rollout: {{deployment}}",
+        "textFormat": "{{namespace}}"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat", "title": "Portal", "id": 1,
+      "description": "Can a student open the portal and see live data? UP = page and data work. LIMITED = page works, data paused. DOWN = page does not load.",
+      "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max(probe_success{check=\"home\"}) + max(probe_success{check=\"chain\"})", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "textMode": "value", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {
+          "2": {"text": "UP", "color": "#15803D"},
+          "1": {"text": "LIMITED", "color": "#B45309"},
+          "0": {"text": "DOWN", "color": "#B91C1C"}}}],
+        "noValue": "No data", "color": {"mode": "fixed", "fixedColor": "#64748B"}}}
+    },
+    {
+      "type": "stat", "title": "Front-end", "id": 2,
+      "description": "Web pods ready on Worker 1. 2 = normal, 1 = still serving with no spare, 0 = down.",
+      "gridPos": {"x": 4, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(kube_deployment_status_replicas_available{namespace=\"portal-frontend\",deployment=\"frontend\"})", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "suffix: running", "decimals": 0,
+        "thresholds": {"mode": "absolute", "steps": [{"color": "#B91C1C", "value": null}, {"color": "#B45309", "value": 1}, {"color": "#15803D", "value": 2}]}}}
+    },
+    {
+      "type": "stat", "title": "Back-end API", "id": 3,
+      "description": "API pods ready on Worker 2 (2-4, the autoscaler adds pods under load).",
+      "gridPos": {"x": 7, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(kube_deployment_status_replicas_available{namespace=\"portal-backend\",deployment=\"backend\"})", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "suffix: running", "decimals": 0,
+        "thresholds": {"mode": "absolute", "steps": [{"color": "#B91C1C", "value": null}, {"color": "#B45309", "value": 1}, {"color": "#15803D", "value": 2}]}}}
+    },
+    {
+      "type": "stat", "title": "Database", "id": 4,
+      "description": "PostgreSQL ready. Its data is on the NFS volume, so a restart never loses data.",
+      "gridPos": {"x": 10, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max(kube_statefulset_status_replicas_ready{namespace=\"portal-db\",statefulset=\"postgres\"})", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {"1": {"text": "OK", "color": "#15803D"}, "0": {"text": "DOWN", "color": "#B91C1C"}}}],
+        "noValue": "DOWN", "color": {"mode": "fixed", "fixedColor": "#B91C1C"}}}
+    },
+    {
+      "type": "stat", "title": "Cluster nodes", "id": 5,
+      "description": "Nodes that are Ready and accept work. A node drained for maintenance counts as out of service.",
+      "gridPos": {"x": 13, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"}) - sum(kube_node_spec_unschedulable)", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "suffix: / 3 in service", "decimals": 0,
+        "thresholds": {"mode": "absolute", "steps": [{"color": "#B91C1C", "value": null}, {"color": "#B45309", "value": 2}, {"color": "#15803D", "value": 3}]}}}
+    },
+    {
+      "type": "stat", "title": "Failed requests (5 min)", "id": 6,
+      "description": "Share of API requests that returned a server error in the last 5 minutes.",
+      "gridPos": {"x": 17, "y": 0, "w": 3, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * sum(rate(portal_http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(portal_http_requests_total[5m])), 0.0001)", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 1, "noValue": "0%",
+        "thresholds": {"mode": "absolute", "steps": [{"color": "#15803D", "value": null}, {"color": "#B45309", "value": 1}, {"color": "#B91C1C", "value": 5}]}}}
+    },
+    {
+      "type": "stat", "title": "Version live", "id": 7,
+      "description": "Portal version the API pods are running. Two versions appear only during a rolling update.",
+      "gridPos": {"x": 20, "y": 0, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "count by (version) (portal_app_info)", "legendFormat": "v{{version}}", "instant": true}],
+      "options": {"colorMode": "background", "graphMode": "none", "textMode": "name", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "#64748B"}},
+        "overrides": [
+          {"matcher": {"id": "byRegexp", "options": "v1\\.0\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#4338CA"}}]},
+          {"matcher": {"id": "byRegexp", "options": "v1\\.1\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#0891B2"}}]},
+          {"matcher": {"id": "byRegexp", "options": "v1\\.2\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#C026D3"}}]}]}
+    },
+    {
+      "type": "row", "title": "Portal availability and traffic", "id": 100, "collapsed": false,
+      "gridPos": {"x": 0, "y": 4, "w": 24, "h": 1}, "panels": []
+    },
+    {
+      "type": "state-timeline", "title": "Availability (synthetic checks every 15 s)", "id": 8,
+      "description": "home = the page loads; chain = front-end, API and database all answer.",
+      "gridPos": {"x": 0, "y": 5, "w": 12, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "max by (check) (probe_success)", "legendFormat": "{{check}}"}],
+      "options": {"showValue": "never", "mergeValues": true, "rowHeight": 0.8},
+      "fieldConfig": {"defaults": {"mappings": [{"type": "value", "options": {
+        "1": {"text": "UP", "color": "#16A34A"}, "0": {"text": "DOWN", "color": "#DC2626"}}}]}}
+    },
+    {
+      "type": "timeseries", "title": "API requests per second by status", "id": 9,
+      "gridPos": {"x": 12, "y": 5, "w": 12, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (status) (rate(portal_http_requests_total[1m]))", "legendFormat": "{{status}}"}],
+      "fieldConfig": {"defaults": {"unit": "reqps", "custom": {"fillOpacity": 15, "stacking": {"mode": "normal"}}},
+        "overrides": [
+          {"matcher": {"id": "byRegexp", "options": "2.."}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#16A34A"}}]},
+          {"matcher": {"id": "byRegexp", "options": "5.."}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#DC2626"}}]}]}
+    },
+    {
+      "type": "timeseries", "title": "Response time (95th percentile)", "id": 10,
+      "gridPos": {"x": 0, "y": 11, "w": 8, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(portal_http_request_duration_seconds_bucket{route!=\"/api/work\"}[2m])))", "legendFormat": "p95"}],
+      "fieldConfig": {"defaults": {"unit": "s", "color": {"mode": "fixed", "fixedColor": "#7C3AED"}}}
+    },
+    {
+      "type": "timeseries", "title": "Running versions (API pods)", "id": 11,
+      "gridPos": {"x": 8, "y": 11, "w": 8, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "count by (version) (portal_app_info)", "legendFormat": "v{{version}}"}],
+      "fieldConfig": {"defaults": {"decimals": 0, "custom": {"fillOpacity": 20, "stacking": {"mode": "normal"}}},
+        "overrides": [
+          {"matcher": {"id": "byRegexp", "options": "v1\\.0\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#4338CA"}}]},
+          {"matcher": {"id": "byRegexp", "options": "v1\\.1\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#0891B2"}}]},
+          {"matcher": {"id": "byRegexp", "options": "v1\\.2\\..*"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "#C026D3"}}]}]}
+    },
+    {
+      "type": "timeseries", "title": "Container restarts (portal namespaces)", "id": 12,
+      "description": "A rising line means a pod keeps crashing (see the alert \"A portal pod keeps crashing\").",
+      "gridPos": {"x": 16, "y": 11, "w": 8, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"portal-.*\"}[10m])) > 0", "legendFormat": "{{pod}}"}],
+      "fieldConfig": {"defaults": {"decimals": 0, "color": {"mode": "palette-classic"}}}
+    },
+    {
+      "type": "row", "title": "Cluster", "id": 101, "collapsed": false,
+      "gridPos": {"x": 0, "y": 17, "w": 24, "h": 1}, "panels": []
+    },
+    {
+      "type": "timeseries", "title": "Node CPU usage", "id": 13,
+      "gridPos": {"x": 0, "y": 18, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * (1 - avg by (nodename) (rate(node_cpu_seconds_total{mode=\"idle\"}[2m]) * on (instance) group_left (nodename) node_uname_info))", "legendFormat": "{{nodename}}"}],
+      "fieldConfig": {"defaults": {"unit": "percent", "max": 100, "min": 0}}
+    },
+    {
+      "type": "timeseries", "title": "Node memory usage", "id": 14,
+      "gridPos": {"x": 8, "y": 18, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * on (instance) group_left (nodename) node_uname_info", "legendFormat": "{{nodename}}"}],
+      "fieldConfig": {"defaults": {"unit": "percent", "max": 100, "min": 0}}
+    },
+    {
+      "type": "table", "title": "Where is everything running", "id": 15,
+      "gridPos": {"x": 16, "y": 18, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "count by (node, namespace) (kube_pod_info{namespace=~\"portal-.*|monitoring\"} * on (namespace, pod) group_left () (kube_pod_status_phase{phase=\"Running\"} == 1))", "format": "table", "instant": true}],
+      "transformations": [
+        {"id": "organize", "options": {"excludeByName": {"Time": true}, "renameByName": {"node": "Node", "namespace": "Namespace", "Value": "Running pods"}}},
+        {"id": "sortBy", "options": {"sort": [{"field": "Node"}]}}]
+    },
+    {
+      "type": "row", "title": "Capacity and autoscaling", "id": 102, "collapsed": false,
+      "gridPos": {"x": 0, "y": 25, "w": 24, "h": 1}, "panels": []
+    },
+    {
+      "type": "timeseries", "title": "Back-end autoscaler: pods", "id": 16,
+      "gridPos": {"x": 0, "y": 26, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "max(kube_horizontalpodautoscaler_status_current_replicas{namespace=\"portal-backend\"})", "legendFormat": "current"},
+        {"refId": "B", "expr": "max(kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"portal-backend\"})", "legendFormat": "wanted"},
+        {"refId": "C", "expr": "max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"portal-backend\"})", "legendFormat": "max"}],
+      "fieldConfig": {"defaults": {"decimals": 0, "min": 0},
+        "overrides": [{"matcher": {"id": "byName", "options": "max"}, "properties": [{"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [6, 6]}}, {"id": "color", "value": {"mode": "fixed", "fixedColor": "#94A3B8"}}]}]}
+    },
+    {
+      "type": "timeseries", "title": "Back-end CPU vs autoscaling target (60%)", "id": 17,
+      "gridPos": {"x": 8, "y": 26, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * sum(rate(container_cpu_usage_seconds_total{namespace=\"portal-backend\",container=\"api\"}[1m])) / sum(kube_pod_container_resource_requests{namespace=\"portal-backend\",container=\"api\",resource=\"cpu\"})", "legendFormat": "CPU % of requested"}],
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "color": {"mode": "fixed", "fixedColor": "#7C3AED"},
+        "custom": {"thresholdsStyle": {"mode": "line+area"}},
+        "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "#D97706", "value": 60}]}}}
+    },
+    {
+      "type": "bargauge", "title": "Resource quota used", "id": 18,
+      "gridPos": {"x": 16, "y": 26, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "100 * sum by (namespace, resource) (kube_resourcequota{namespace=~\"portal-.*\",type=\"used\",resource=~\"pods|requests.cpu|requests.memory\"}) / sum by (namespace, resource) (kube_resourcequota{namespace=~\"portal-.*\",type=\"hard\",resource=~\"pods|requests.cpu|requests.memory\"})", "legendFormat": "{{namespace}} {{resource}}", "instant": true}],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true},
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100,
+        "thresholds": {"mode": "absolute", "steps": [{"color": "#16A34A", "value": null}, {"color": "#D97706", "value": 75}, {"color": "#DC2626", "value": 90}]}}}
+    },
+    {
+      "type": "alertlist", "title": "Alerts", "id": 19,
+      "gridPos": {"x": 0, "y": 33, "w": 24, "h": 5},
+      "options": {"viewMode": "list", "groupMode": "default", "maxItems": 10, "sortOrder": 1, "dashboardAlerts": false, "alertInstanceLabelFilter": "", "stateFilter": {"firing": true, "pending": true, "normal": false, "error": true, "noData": false}}
+    }
+  ]
+}

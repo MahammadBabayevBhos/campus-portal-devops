@@ -1,0 +1,8 @@
+# Prometheus + Grafana + synthetic checks. Runs from the control node against the cluster.
+#   ansible-playbook monitoring.yml        (also imported at the end of site.yml)
+
+- name: Monitoring stack
+  hosts: control
+  gather_facts: false
+  roles:
+    - monitoring
