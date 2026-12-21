@@ -1,0 +1,105 @@
+- name: Use the reachable Ubuntu mirror
+  ansible.builtin.replace:
+    path: /etc/apt/sources.list.d/ubuntu.sources
+    regexp: 'http://archive\.ubuntu\.com/ubuntu/?'
+    replace: "{{ ubuntu_mirror }}"
+  register: mirror
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - nfs-common
+      - open-vm-tools
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: "{{ 0 if mirror is changed else 3600 }}"
+    lock_timeout: 120
+
+- name: Set time zone
+  ansible.builtin.command: timedatectl set-timezone Asia/Baku
+  when: ansible_date_time.tz != "+04"
+  changed_when: true
+
+- name: Disable swap now
+  ansible.builtin.command: swapoff -a
+  when: ansible_swaptotal_mb > 0
+  changed_when: true
+
+- name: Keep swap disabled after reboot
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\sswap\s.*)$'
+    replace: '# \1'
+
+- name: Kernel modules at boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/k3s.conf
+    content: |
+      overlay
+      br_netfilter
+    mode: "0644"
+
+- name: Kernel modules now
+  ansible.builtin.command: modprobe {{ item }}
+  loop: [overlay, br_netfilter]
+  changed_when: false
+
+- name: Kernel settings for Kubernetes networking
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-k3s.conf
+    reload: true
+  loop: "{{ sysctls | dict2items }}"
+  vars:
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.bridge.bridge-nf-call-iptables: 1
+      net.bridge.bridge-nf-call-ip6tables: 1
+      fs.inotify.max_user_instances: 512
+      fs.inotify.max_user_watches: 524288
+
+- name: Cluster hosts resolve each other by name
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} campus cluster"
+    block: |
+      {% for h in groups['cluster'] %}
+      {{ hostvars[h].ansible_host }} {{ h }} {{ h }}.{{ cluster_domain_suffix }}
+      {% endfor %}
+
+- name: SSH key-only login, no root
+  ansible.builtin.copy:
+    # 01- sorts before cloud-init's 50-cloud-init.conf; sshd keeps the first value it reads
+    dest: /etc/ssh/sshd_config.d/01-hardening.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+      MaxAuthTries 3
+    mode: "0644"
+  notify: Restart ssh
+
+- name: Privilege separation dir exists (needed by sshd -t)
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    mode: "0755"
+
+- name: SSH configuration is valid
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Unattended upgrades - security only, never reboot
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52campus-unattended
+    content: |
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+      };
+      Unattended-Upgrade::Automatic-Reboot "false";
+    mode: "0644"

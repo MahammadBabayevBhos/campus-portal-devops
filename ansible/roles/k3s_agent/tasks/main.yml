@@ -1,0 +1,26 @@
+- name: k3s agent configuration (contains the join token)
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  no_log: true
+  notify: Restart k3s
+
+- name: k3s agent unit
+  ansible.builtin.template:
+    src: "{{ role_path }}/../k3s_common/templates/k3s.service.j2"
+    dest: /etc/systemd/system/k3s-agent.service
+    mode: "0644"
+  vars:
+    k3s_mode: agent
+  notify: Restart k3s
+
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: k3s agent is running
+  ansible.builtin.systemd:
+    name: k3s-agent
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+node-ip: {{ ansible_host }}
+advertise-address: {{ ansible_host }}
+flannel-iface: eth0
+tls-san:
+  - {{ ansible_host }}
+  - {{ inventory_hostname }}
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+# NodePort is enough for the portal; no ingress controller or service load balancer
+disable:
+  - traefik
+  - servicelb
+kubelet-arg:
+  - "system-reserved={{ kubelet_system_reserved }}"
+  - "eviction-hard={{ kubelet_eviction_hard }}"

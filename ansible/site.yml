@@ -1,0 +1,54 @@
+# Prepares the three VMs as a k3s cluster and applies the platform layer
+# (namespaces, quotas, network policies, RBAC, storage, secrets).
+# Run from the control node:  ansible-playbook site.yml
+
+- name: Preflight checks
+  hosts: cluster
+  gather_facts: true
+  tags: [preflight]
+  tasks:
+    - name: Nodes run Ubuntu 24.04 with enough memory
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_version == "24.04"
+          - ansible_memtotal_mb >= 900
+        fail_msg: "{{ inventory_hostname }}: unsupported OS or less than 900 MB RAM"
+        quiet: true
+
+    - name: Package mirror is reachable
+      ansible.builtin.uri:
+        url: "{{ ubuntu_mirror }}dists/noble/Release"
+        method: HEAD
+        timeout: 10
+      changed_when: false
+
+- name: Base OS configuration
+  hosts: cluster
+  become: true
+  roles:
+    - common
+
+- name: NFS server for persistent data
+  hosts: k3s_server
+  become: true
+  roles:
+    - nfs_server
+
+- name: k3s control plane
+  hosts: k3s_server
+  become: true
+  roles:
+    - k3s_server
+
+- name: k3s workers
+  hosts: k3s_agents
+  become: true
+  roles:
+    - k3s_agent
+
+- name: Cluster platform layer
+  hosts: control
+  gather_facts: false
+  roles:
+    - cluster_config
