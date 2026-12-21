@@ -196,6 +196,8 @@ One pod of each tier deleted while the probe was running
 
 The autoscaler added two pods within 30 s and removed them one at a time after the
 60-second scale-down window, as configured in [`backend.yaml`](../k8s/app/backend.yaml).
+The Grafana alert **"High CPU on the back-end"** fired at 03:17:20 and resolved at 03:19:20,
+so all four alert rules have now fired on a real event.
 
 ## 7. Incident: master out of memory after a monitoring change
 
