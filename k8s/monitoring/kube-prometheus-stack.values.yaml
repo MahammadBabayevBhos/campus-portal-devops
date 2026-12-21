@@ -7,15 +7,11 @@ fullnameOverride: kps
 crds:
   enabled: true
 
+# The chart's built-in recording/alerting rules and its ~25 stock dashboards are
+# off: alerting is done by the Grafana rules in alerts/, the Campus Portal
+# dashboard uses raw metrics only, and the master (3 GB) has no memory to spare.
 defaultRules:
-  create: true
-  rules:
-    # k3s embeds these components; their metrics endpoints are not exposed
-    etcd: false
-    kubeControllerManager: false
-    kubeSchedulerAlerting: false
-    kubeSchedulerRecording: false
-    kubeProxy: false
+  create: false
 
 kubeEtcd: {enabled: false}
 kubeControllerManager: {enabled: false}
@@ -91,12 +87,28 @@ grafana:
   deploymentStrategy: {type: Recreate}
   persistence:
     enabled: false                      # dashboards and alerts are provisioned from Git
+  defaultDashboardsEnabled: false
   defaultDashboardsTimezone: browser
   grafana.ini:
     analytics: {check_for_updates: false, reporting_enabled: false}
     users: {default_theme: light}
     dashboards: {default_home_dashboard_path: /tmp/dashboards/campus-portal-health.json}
+  # The Prometheus datasource is provisioned directly instead of through the
+  # datasources sidecar (one Python sidecar less, ~100Mi on the master)
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          uid: prometheus
+          url: http://kps-prometheus.monitoring:9090/
+          access: proxy
+          isDefault: true
+          jsonData: {httpMethod: POST, timeInterval: 15s}
   sidecar:
+    datasources:
+      enabled: false
     dashboards:
       enabled: true
       label: grafana_dashboard
