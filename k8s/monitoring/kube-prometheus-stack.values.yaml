@@ -86,6 +86,9 @@ grafana:
   resources:
     requests: {cpu: 50m, memory: 256Mi}
     limits: {memory: 512Mi}
+  # One Grafana at a time: a rolling update ran two pods (+ sidecars) side by
+  # side and exhausted the master's memory (CoreDNS starved, portal down)
+  deploymentStrategy: {type: Recreate}
   persistence:
     enabled: false                      # dashboards and alerts are provisioned from Git
   defaultDashboardsTimezone: browser
