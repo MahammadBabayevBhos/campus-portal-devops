@@ -1,0 +1,237 @@
+# Campus Portal pipeline
+#   merge request : lint -> test -> build -> scan                  (no deploy)
+#   main          : lint -> test -> build -> scan -> deploy -> verify (-> rollback on failure)
+#   tag vX.Y.Z    : promote the already-scanned images + GitLab release
+# Runners (both on the control node, next to the cluster):
+#   campus        - build runner: lint, test, build, scan, release
+#   campus-deploy - protected runner (main and v* tags only); it mounts the deploy
+#                   kubeconfig, so no cluster credential is stored in GitLab
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+
+default:
+  tags: [campus]
+  interruptible: true
+
+stages: [prepare, lint, test, build, scan, deploy, verify, rollback, release]
+
+variables:
+  BACKEND_IMAGE: $CI_REGISTRY_IMAGE/backend
+  FRONTEND_IMAGE: $CI_REGISTRY_IMAGE/frontend
+  TOOLS_IMAGE: $CI_REGISTRY_IMAGE/ci-tools:1.0
+  DOCKER_IMAGE: docker:29.10-cli
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  PORTAL_URL: http://192.168.111.11:30080
+
+.code_change:
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+
+.main_only:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+.cluster:
+  image: $TOOLS_IMAGE
+  tags: [campus-deploy]
+  interruptible: false
+  variables:
+    KUBECONFIG: /deploy/kubeconfig
+  before_script:
+    - echo "Cluster identity - $(kubectl auth whoami -o jsonpath='{.status.userInfo.username}')"
+
+.docker:
+  image: $DOCKER_IMAGE
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+# ---------------------------------------------------------------- prepare
+tools:image:
+  stage: prepare
+  extends: .docker
+  script:
+    # Built once; rebuilt only when ci/tools.Dockerfile changes the tag above
+    - docker pull "$TOOLS_IMAGE" >/dev/null 2>&1 && { echo "$TOOLS_IMAGE exists"; exit 0; }
+    - docker build -t "$TOOLS_IMAGE" -f ci/tools.Dockerfile ci
+    - docker push "$TOOLS_IMAGE"
+  rules: !reference [.code_change, rules]
+
+# ---------------------------------------------------------------- lint
+lint:dockerfiles:
+  stage: lint
+  image: hadolint/hadolint:v2.12.0-alpine
+  needs: []
+  script:
+    - hadolint app/backend/Dockerfile app/frontend/Dockerfile ci/tools.Dockerfile
+  rules: !reference [.code_change, rules]
+
+lint:manifests:
+  stage: lint
+  image: $TOOLS_IMAGE
+  needs: [tools:image]
+  script:
+    - scripts/ci/lint-k8s.sh
+  rules: !reference [.code_change, rules]
+
+# ---------------------------------------------------------------- test
+test:backend:
+  stage: test
+  image: python:3.12-slim
+  needs: []
+  variables:
+    PIP_CACHE_DIR: $CI_PROJECT_DIR/.pip-cache
+  cache:
+    key: pip-backend
+    paths: [.pip-cache]
+  script:
+    - cd app/backend
+    - pip install -q -r requirements-dev.txt
+    - ruff check .
+    - ruff format --check .
+    - pytest -q --junitxml=junit.xml --cov=portal --cov-report=term
+  coverage: '/^TOTAL.+?(\d+%)$/'
+  artifacts:
+    when: always
+    reports:
+      junit: app/backend/junit.xml
+  rules: !reference [.code_change, rules]
+
+# ---------------------------------------------------------------- build
+.build:
+  stage: build
+  extends: .docker
+  script:
+    - VERSION=$(cat VERSION)
+    - docker build --pull
+        --build-arg APP_VERSION="$VERSION"
+        --build-arg GIT_COMMIT="$CI_COMMIT_SHORT_SHA"
+        -t "$IMAGE:$CI_COMMIT_SHORT_SHA" "app/$COMPONENT"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules: !reference [.code_change, rules]
+
+build:backend:
+  extends: .build
+  needs: [test:backend, lint:dockerfiles]
+  variables: {COMPONENT: backend, IMAGE: $BACKEND_IMAGE}
+
+build:frontend:
+  extends: .build
+  needs: [lint:dockerfiles]
+  variables: {COMPONENT: frontend, IMAGE: $FRONTEND_IMAGE}
+
+# ---------------------------------------------------------------- scan (bonus 1)
+.scan:
+  stage: scan
+  image:
+    name: $TRIVY_IMAGE
+    entrypoint: [""]
+  variables:
+    TRIVY_CACHE_DIR: $CI_PROJECT_DIR/.trivycache
+    TRIVY_NO_PROGRESS: "true"
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+  cache:
+    key: trivy-db
+    paths: [.trivycache]
+  script:
+    # Full report (HIGH + CRITICAL) in the pipeline's Tests tab
+    - trivy image --exit-code 0 --severity HIGH,CRITICAL
+        --format template --template "@/contrib/junit.tpl"
+        -o "trivy-$COMPONENT.xml" "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    # Gate: any CRITICAL vulnerability that has a fix fails the pipeline
+    - trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed "$IMAGE:$CI_COMMIT_SHORT_SHA"
+  artifacts:
+    when: always
+    reports:
+      junit: trivy-$COMPONENT.xml
+  rules: !reference [.code_change, rules]
+
+scan:backend:
+  extends: .scan
+  needs: [build:backend]
+  variables: {COMPONENT: backend, IMAGE: $BACKEND_IMAGE}
+
+scan:frontend:
+  extends: .scan
+  needs: [build:frontend]
+  variables: {COMPONENT: frontend, IMAGE: $FRONTEND_IMAGE}
+
+# ---------------------------------------------------------------- deploy
+deploy:production:
+  stage: deploy
+  extends: [.cluster, .main_only]
+  needs: [scan:backend, scan:frontend, lint:manifests]
+  resource_group: production
+  environment:
+    name: production
+    url: $PORTAL_URL
+  script:
+    - export APP_VERSION="$(cat VERSION)"
+    - export BACKEND_IMAGE="$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA" FRONTEND_IMAGE="$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - scripts/deploy.sh
+  after_script:
+    # Keep the evidence of a failed release before it is rolled back
+    - '[ "$CI_JOB_STATUS" = "failed" ] && scripts/collect-diagnostics.sh > diagnostics.txt 2>&1 || true'
+  artifacts:
+    when: always
+    paths: [diagnostics.txt]
+    expire_in: 30 days
+
+smoke:production:
+  stage: verify
+  extends: [.cluster, .main_only]
+  needs: [deploy:production]
+  script:
+    - export APP_VERSION="$(cat VERSION)"
+    - scripts/smoke.sh
+    - scripts/verify.sh
+
+rollback:production:
+  stage: rollback
+  extends: .cluster
+  needs: [deploy:production, smoke:production]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_failure
+  resource_group: production
+  environment:
+    name: production
+    action: access    # does not record the broken commit as the live deployment
+  script:
+    - scripts/rollback.sh
+
+# ---------------------------------------------------------------- release
+promote:
+  stage: release
+  extends: .docker
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    # Same digest that was tested, scanned and deployed from main; no rebuild
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - for IMAGE in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+        docker pull "$IMAGE:$CI_COMMIT_SHORT_SHA" &&
+        docker tag "$IMAGE:$CI_COMMIT_SHORT_SHA" "$IMAGE:$VERSION" &&
+        docker push "$IMAGE:$VERSION";
+      done
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:v0.24.0
+  needs: [promote]
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - echo "Releasing $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    name: Campus Portal $CI_COMMIT_TAG
+    description: $CI_COMMIT_TAG_MESSAGE

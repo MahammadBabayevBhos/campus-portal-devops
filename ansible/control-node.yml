@@ -1,0 +1,8 @@
+# Prepares the control node (WSL Ubuntu) that runs Ansible and the GitLab Runner.
+# Run once:  ansible-playbook control-node.yml   (then restart the distro if systemd was just enabled)
+
+- name: Control node - Docker and GitLab Runner
+  hosts: control
+  become: true
+  roles:
+    - ci_runner

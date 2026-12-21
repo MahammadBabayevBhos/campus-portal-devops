@@ -1,0 +1,5 @@
+- name: Restart docker
+  ansible.builtin.service:
+    name: docker
+    state: restarted
+  failed_when: false   # docker is not running yet before the first systemd boot
