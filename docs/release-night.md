@@ -1,0 +1,241 @@
+# Release night — 21/22 December 2026
+
+All times are local (UTC+4). Pipeline numbers link to GitLab.
+
+**How availability was measured.** During every change a probe on the control node
+([`scripts/availability-probe.sh`](../scripts/availability-probe.sh)) asked the portal
+`GET /api/info` through the public NodePort every 200 ms and logged the HTTP status and the
+version and pod that answered. A request counts as failed if it does not return `200` within 2 s.
+Grafana's blackbox checks ran in parallel every 15 s.
+
+| # | Event | Outcome |
+|---|---|---|
+| 1 | Security gate (Trivy) | Pipeline blocked a CRITICAL CVE in the front-end base image; fixed and re-run |
+| 2 | **v1.0.0** first release | Deployed by CI, tagged, released |
+| 3 | **v1.1.0** exam schedule | Rolling update, **0 failed requests** |
+| 4 | Monitoring change | **Incident**: master ran out of memory, portal errors for ~16 min (see §7) |
+| 5 | **v1.2.0** broken release | Crash-looping pods, old version kept serving (**0 failed requests**), diagnosed and rolled back |
+| 6 | **v1.2.1** fix | Rolling update, **0 failed requests**; pipeline rollback bug fixed too |
+| 7 | Worker 2 maintenance | Drain → power off → start → uncordon; **data fingerprint identical** |
+
+## 1. Pipeline history
+
+![Pipelines](images/gitlab-pipelines.png)
+
+| Pipeline | Ref | Result | What it shows |
+|---|---|---|---|
+| [3230322057](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230322057) | MR !5 | ❌ failed | Trivy: `brotli-libs` CVE-2026-111497 (CRITICAL, fix available) in the front-end image |
+| [3230336003](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230336003) | MR !5 | ✅ | Base image moved to nginx 1.31 + `apk upgrade` |
+| [3230351305](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230351305) | main | ✅ | First deploy by CI |
+| [3230370872](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230370872) | v1.0.0 | ✅ | Promote + release |
+| [3230403558](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230403558) | main | ✅ | v1.1.0 deployed |
+| [3230417955](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230417955) | v1.1.0 | ✅ | Release |
+| [3230528985](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230528985) | main | ✅ | Monitoring memory fix merged (MR !7) |
+| [3230549919](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230549919) | main | ❌ failed | v1.2.0: deploy failed (progress deadline), diagnostics saved |
+| [3230584319](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230584319) | main | ✅ | v1.2.1 deployed |
+| [3230596758](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230596758) | v1.2.1 | ✅ | Release |
+
+## 2. Security gate
+
+The first CI run on the pipeline merge request failed in `scan:frontend`:
+
+![Trivy job](images/gitlab-job-trivy.png)
+
+The fix was a newer base image plus `apk upgrade` at build time (Alpine had already shipped
+`brotli-libs 1.2.1-r0`). The next run was green and the merge request was merged.
+Unfixed CRITICAL findings (no patched package exists) are ignored on purpose: the gate is for
+problems we can act on.
+
+## 3. v1.1.0 with zero downtime
+
+Merge of MR !6 → main pipeline [3230403558](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230403558) →
+rolling update of both tiers (`maxSurge: 1`, `maxUnavailable: 0`).
+
+- During the rollout: **592 requests, 0 failed**. The first answer from v1.1.0 came at 01:52:52;
+  for a short time v1.0.0 and v1.1.0 pods answered side by side, then only v1.1.0.
+- Tagged `v1.1.0`; the tag pipeline re-tagged the tested images and created the release.
+
+![v1.1.0](images/portal-v1.1.0.png)
+
+## 4. v1.2.0 — a broken release
+
+**Change.** The API was changed to read its database host from `DATABASE_HOST`
+(the name used by the backup tooling). The Deployment still sets `DB_HOST`.
+Unit tests passed, because they build the settings object directly; the merge request pipeline was green.
+
+**Timeline**
+
+| Time | What happened |
+|---|---|
+| 02:35 | MR !8 merged; main pipeline [3230549919](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230549919) builds and scans |
+| 02:38:43 | `deploy.sh`: pre-deploy database backup, then `kubectl apply` |
+| 02:39 | One new API pod starts and crashes; the two v1.1.0 pods stay in service (`maxUnavailable: 0`) |
+| 02:40:21 | Rollout exceeds `progressDeadlineSeconds: 90`; **deploy job fails** and saves `diagnostics.txt` |
+| 02:41:00 | Grafana alert **"A portal pod keeps crashing"** fires (notification received 02:41:15) |
+| 02:41 | `rollback:production` shows **skipped** (see below) |
+| 02:42:07 | Rollback from the control node: `make rollback` → v1.1.0 again, both tiers |
+
+**Impact on users: none.** 2,453 probe requests between 02:37:39 and 02:47, **0 failed**, all
+answered by v1.1.0.
+
+![Failed pipeline](images/gitlab-pipeline-v1.2.0.png)
+
+**Diagnosis.** The deploy job keeps the evidence before anything is rolled back
+([`collect-diagnostics.sh`](../scripts/collect-diagnostics.sh): pods, rollout history, events and
+the logs of the crashed container). The artifact shows the cause in one line:
+
+```
+  File "/app/portal/config.py", line 22, in load_settings
+    db_host=env["DATABASE_HOST"],
+KeyError: 'DATABASE_HOST'
+[ERROR] Reason: Worker failed to boot.
+```
+
+and the rollout history shows which revision to return to:
+
+```
+6   v1.1.0 (c48327e6) pipeline 3230403558
+7   v1.1.0 (8c0e6c62) pipeline 3230528985
+8   v1.2.0 (7b22ce9c) pipeline 3230549919
+```
+
+**Why the rollback job did not run.** `rollback:production` had
+`needs: [deploy:production, smoke:production]`. When deploy failed, smoke was skipped, and
+GitLab skips a job whose `needs` were skipped, even with `when: on_failure`. The rollback was
+done by hand with the same script the job uses.
+
+![Grafana during v1.2.0 and v1.2.1](images/grafana-release-v1.2.png)
+
+*Container restarts of the crashing pod, the version switch v1.1.0 → v1.2.1, rollout markers,
+availability green throughout.*
+
+## 5. v1.2.1 — the fix
+
+MR !9, main pipeline [3230584319](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230584319):
+
+- The API prefers `DATABASE_HOST` and falls back to `DB_HOST`.
+- A new test starts the settings with **exactly the variables in `k8s/app/backend.yaml`**.
+  Run against the v1.2.0 code it fails with the same `KeyError`, so this class of bug now stops
+  in the merge request.
+- `rollback:production` has no `needs`: it runs whenever an earlier job failed.
+  `rollback.sh` still does nothing unless this pipeline's images are the ones running,
+  so a failed test or scan can never roll back a healthy production.
+
+Rollout under the probe: **1,519 requests, 0 failed**; v1.1.0 and v1.2.1 answered side by side
+for about 15 s (02:50:18–02:50:32). Tagged `v1.2.1`.
+
+## 6. Worker 2 maintenance
+
+Worker 2 runs the API and the database (both pinned to `app=backend`), so while it is down the
+API is offline by design. The goal is that the front-end stays up and **no data is lost**.
+
+| Time | Step |
+|---|---|
+| 02:52:43 | Marker row written through the portal: announcement *"Back-end server maintenance tonight"* |
+| 02:56:15 | `maintenance-worker2.sh start` (`make maintenance-start`): fingerprint, `kubectl drain k8s-worker2`, `systemctl poweroff` |
+| 02:57:32 | Node `NotReady`; API and database pods `Pending` (no other node may run them) |
+| 02:57:40 | Grafana alert **"Portal is down"** fires (chain check); 02:59:00 **"Node not ready"** |
+| 03:00:04 | VM started (`vmrun start`) |
+| 03:03 | `maintenance-worker2.sh end`: node `Ready`, uncordoned, database and API ready; fingerprint compared |
+
+```
+before  announcements | 3 | 7984d7ede91cdcdbbef2832a99b141c5
+        visits        | 4 | a87ff679a2f3e71d9181a67b7542122c
+after   announcements | 3 | 7984d7ede91cdcdbbef2832a99b141c5
+        visits        | 4 | a87ff679a2f3e71d9181a67b7542122c
+==> Identical: no data was lost
+```
+
+- The front-end stayed up and showed a maintenance notice instead of an error (one 15-second
+  home check failed during the master stall described below):
+
+  ![During maintenance](images/portal-maintenance.png)
+
+- API unavailable for **6 min 40 s** (02:56:23–03:03:03; 193 of 1,261 probe requests).
+- After the maintenance the marker announcement is still there:
+
+  ![After maintenance](images/portal-after-maintenance.png)
+
+![Grafana during maintenance](images/grafana-maintenance.png)
+
+**Two things that did not go to plan**
+
+1. `vmrun.exe` could not be started from the WSL control node (Windows interop returned 126),
+   so the VM was started on the Windows host and the script only waited for the node.
+   The script now prints that instruction instead of failing.
+2. While Worker 2 was booting, the laptop ran short of RAM and the master VM stalled for about
+   two minutes (03:00:37–03:02:40: slow datastore, a missed node lease, Prometheus restarted).
+   Grafana logged a `DatasourceError` and the "Portal is down" alert closed at 03:02:20, about
+   40 s before the API was really back. Same root cause as §7.
+
+## Pod failure test (03:12)
+
+One pod of each tier deleted while the probe was running
+(`kubectl delete pod ...`, then `make fingerprint`):
+
+| Deleted | Probe result |
+|---|---|
+| one front-end pod (03:12:01) | 0 failed — the other replica served, a new pod was ready in seconds |
+| one back-end pod (03:12:32) | 0 failed |
+| `postgres-0` (03:13:07) | 2 requests timed out (03:13:09, 03:13:12) while the single database instance restarted; ready at 03:13:11 |
+
+654 requests in total, 2 failed. Data fingerprint before and after: identical
+(the database files are on the NFS volume, not in the pod).
+
+## Autoscaling test (03:15)
+
+`make load`: 6 clients for 150 s on `/api/work`, a CPU-bound endpoint.
+
+| Time | Back-end CPU (of request) | Pods |
+|---|---|---|
+| 03:15:47 | 2% | 2 |
+| 03:16:15 | 434% | **4** (the maximum) |
+| 03:18:17 | load stopped | 4 |
+| 03:19:45 | 2% | 3 |
+| 03:20:15 | 2% | 2 |
+
+The autoscaler added two pods within 30 s and removed them one at a time after the
+60-second scale-down window, as configured in [`backend.yaml`](../k8s/app/backend.yaml).
+The Grafana alert **"High CPU on the back-end"** fired at 03:17:20 and resolved at 03:19:20,
+so all four alert rules have now fired on a real event.
+
+## 7. Incident: master out of memory after a monitoring change
+
+**Impact.** Portal requests failed from 01:56:36 until about 02:12 (64 of 161 probe requests
+failed in the first three minutes, then that probe run ended). Grafana and the
+Kubernetes API were unreachable for the same period. No data was lost.
+
+**Timeline**
+
+| Time | What happened |
+|---|---|
+| 01:50 | Commit raises the Grafana memory limit (Grafana sat at its 320Mi limit and was slow) |
+| 01:54 | `ansible-playbook monitoring.yml` → Helm upgrade; the default *RollingUpdate* starts a second Grafana pod (+3 sidecars) next to the old one |
+| 01:56:36 | First failed portal request. Master (3 GB) has ~30 MB available, load average 42–50, API server TLS timeouts |
+| 02:03:55 | Kernel OOM killer stops Prometheus |
+| 02:05–02:10 | Ansible run stopped; Grafana containers stopped on the node; `kubectl scale deploy kps-grafana --replicas=0`; WSL page cache dropped on the host (free RAM 1.6 → 3.4 GB) |
+| ~02:12 | CoreDNS answers again, portal back (verified 02:13) |
+| 02:15 | Helm release stuck in `pending-upgrade` → `helm rollback kps 1` |
+
+**Root cause.** CoreDNS runs on the master. When the master ran out of memory, the front-end
+could no longer resolve the API's Service name, so a monitoring change took the portal down.
+Contributing: the laptop itself was short of RAM (WSL had grown to 3–4 GB) and part of the
+master VM was paged out by VMware.
+
+**Fixes (MR !7)**
+
+- Grafana uses the **Recreate** strategy: there is never a second Grafana pod on the master.
+  Ansible switches an existing installation once before the upgrade (the API server rejects
+  a leftover `rollingUpdate` block).
+- Grafana request 256Mi / limit 512Mi; datasources sidecar removed; the chart's stock rules and
+  ~25 dashboards turned off (our alerts and dashboard do not use them).
+- Result: master steady at ~270 MB available instead of ~30 MB. The fix was applied three times
+  under the probe: **3,797 requests, 0 failed**; the second Ansible run reported `changed=0`.
+
+**Still open**
+
+- Cap the WSL VM's memory on the host (`.wslconfig`) so the control node cannot squeeze the VMs.
+- Give the master more RAM, or move CoreDNS and monitoring apart, so the control plane is not
+  sharing 3 GB with Prometheus and Grafana.
+- Add a check to the monitoring role that refuses to upgrade when the master has less than
+  ~400 MB available.
