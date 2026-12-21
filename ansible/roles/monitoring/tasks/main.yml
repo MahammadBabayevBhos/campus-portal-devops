@@ -43,6 +43,22 @@
   changed_when: "'unchanged' not in grafana_secret.stdout"
   no_log: true
 
+# Grafana runs with the Recreate strategy (see the values file). An install made
+# with RollingUpdate keeps its rollingUpdate block, which the API server rejects
+# for Recreate, so existing installs are switched over once before the upgrade.
+- name: Current Grafana update strategy
+  ansible.builtin.command: kubectl -n {{ ns_monitoring }} get deployment kps-grafana -o jsonpath={.spec.strategy.type}
+  register: grafana_strategy
+  changed_when: false
+  failed_when: false
+
+- name: Switch the existing Grafana to Recreate
+  ansible.builtin.command: >-
+    kubectl -n {{ ns_monitoring }} patch deployment kps-grafana --type=json
+    -p '[{"op":"remove","path":"/spec/strategy/rollingUpdate"},{"op":"replace","path":"/spec/strategy/type","value":"Recreate"}]'
+  when: grafana_strategy.stdout == "RollingUpdate"
+  changed_when: true
+
 - name: Prometheus, Grafana, kube-state-metrics, node-exporter
   kubernetes.core.helm:
     name: kps
