@@ -24,7 +24,12 @@ case "${1:-}" in
     ;;
   end)
     echo "==> Starting $NODE"
-    "$VMRUN" -T ws start "$VMX" nogui
+    # vmrun.exe runs through WSL interop; when that is unavailable the VM is
+    # started on the Windows side and this script just waits for the node
+    if ! "$VMRUN" -T ws start "$VMX" nogui 2>/dev/null; then
+      echo "    vmrun not reachable from here - start the VM on the host:"
+      echo "    vmrun -T ws start $VMX nogui"
+    fi
     echo "==> Waiting for $NODE to be Ready"
     kubectl wait --for=condition=Ready "node/$NODE" --timeout=300s
     kubectl uncordon "$NODE"

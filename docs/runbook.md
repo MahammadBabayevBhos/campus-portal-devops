@@ -27,7 +27,8 @@ students cannot load announcements or the visit counter.
    kubectl -n portal-backend rollout history deploy/backend
    kubectl -n portal-backend rollout undo deploy/backend
    ```
-   The pipeline does this automatically when the post-deploy checks fail.
+   The pipeline does this automatically when the deploy or the post-deploy checks fail
+   (`rollback:production`). If that job did not run, `make rollback` does the same by hand.
 
 ## Pod keeps crashing
 
@@ -66,3 +67,47 @@ ssh devops@<node-ip> 'systemctl status k3s-agent --no-pager'   # k3s on the mast
 If the VM is stopped, start it from VMware (`vmrun start`) and wait for `Ready`.
 Pods on Worker 2 (API, database) come back by themselves; the database data is on the NFS
 share of the master and is not affected.
+
+## Failed release (pipeline red in `deploy:production`)
+
+Users are normally not affected: a new pod only replaces an old one once it is ready.
+
+1. Open the failed job and download the `diagnostics.txt` artifact: pods, rollout history,
+   events and the logs of the crashed container. The cause is usually in the last lines.
+2. `rollback:production` in the same pipeline should have run. Check what is live:
+   ```bash
+   kubectl -n portal-backend rollout history deployment/backend | tail -3
+   curl -s http://192.168.111.11:30080/api/info
+   ```
+   If the broken version is still the current revision: `make rollback`.
+3. Fix forward with a merge request; add a test that fails on the broken code.
+
+## Planned maintenance of Worker 2
+
+Worker 2 runs the API and the database, so the API is offline while it is down; the front-end
+stays up and shows a maintenance notice.
+
+```bash
+make maintenance-start   # fingerprint, drain, power off
+# ... maintenance ...
+make maintenance-end     # start the VM, wait, uncordon, compare the fingerprint
+```
+
+If `vmrun` cannot be called from WSL (interop disabled), start the VM on the Windows host with
+`vmrun -T ws start D:\VMs\campus\k8s-worker2\k8s-worker2.vmx nogui`; the script waits for the node.
+Expect the alerts *Portal is down* and *Node not ready* during the window.
+
+## Master short on memory
+
+Symptoms: `kubectl` timeouts, Grafana not loading, portal errors while all portal pods look fine
+(CoreDNS runs on the master).
+
+```bash
+ssh devops@192.168.111.10 'free -m; uptime'
+kubectl top pods -n monitoring
+```
+
+Quick relief: `kubectl -n monitoring scale deploy kps-grafana --replicas=0`, then bring it back
+once the master has recovered. On the laptop, free memory for the VMs
+(`wsl -d control-node -u root -- sh -c "echo 3 > /proc/sys/vm/drop_caches"`).
+Never run two Grafana pods at once (the chart uses the Recreate strategy for that reason).
