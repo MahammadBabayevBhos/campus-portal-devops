@@ -1,0 +1,49 @@
+# Receives Grafana alert notifications and prints them to its log
+# (stand-in for e-mail/chat, works offline during the demo).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+  labels: {app: alert-receiver}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: alert-receiver}
+  template:
+    metadata:
+      labels: {app: alert-receiver}
+    spec:
+      nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: receiver
+          image: mendhak/http-https-echo:44
+          env:
+            - {name: HTTP_PORT, value: "8080"}
+            - {name: HTTPS_PORT, value: "8443"}
+            - {name: LOG_IGNORE_PATH, value: "/healthz"}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+spec:
+  selector: {app: alert-receiver}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

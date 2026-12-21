@@ -1,0 +1,14 @@
+# Answers "is the portal up for a student?" by requesting it like a browser would.
+fullnameOverride: blackbox
+nodeSelector: {node-role.kubernetes.io/control-plane: "true"}
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {memory: 48Mi}
+config:
+  modules:
+    http_2xx:
+      prober: http
+      timeout: 5s
+      http:
+        valid_status_codes: [200]
+        preferred_ip_protocol: ip4

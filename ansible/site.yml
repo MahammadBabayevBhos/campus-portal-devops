@@ -52,3 +52,6 @@
   gather_facts: false
   roles:
     - cluster_config
+
+- name: Monitoring
+  import_playbook: monitoring.yml

@@ -1,0 +1,132 @@
+# Grafana-managed alerts, provisioned by the Grafana sidecar (label grafana_alert).
+# Notifications go to an in-cluster webhook receiver, so they work without internet:
+#   kubectl -n monitoring logs deploy/alert-receiver -f
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: campus-ops
+    receivers:
+      - uid: campus-ops-webhook
+        type: webhook
+        settings:
+          url: http://alert-receiver.monitoring.svc:8080/campus-alerts
+          httpMethod: POST
+
+policies:
+  - orgId: 1
+    receiver: campus-ops
+    group_by: [alertname]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
+
+groups:
+  - orgId: 1
+    name: campus-portal
+    folder: Campus Portal
+    interval: 20s   # must be a multiple of Grafana's 10 s scheduler tick
+    rules:
+      - uid: campus-portal-down
+        title: Portal is down
+        condition: C
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels: {severity: critical, team: it-ops}
+        annotations:
+          summary: Students cannot use the portal (front-end, API or database is not answering).
+          description: "Check: kubectl get pods -A -o wide. Runbook: docs/runbook.md#portal-is-down"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, expr: 'max(probe_success{check="chain"})', instant: true}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: lt, params: [1]}}]
+
+      - uid: campus-pod-crashloop
+        title: A portal pod keeps crashing
+        condition: C
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning, team: it-ops}
+        annotations:
+          summary: A container in a portal namespace is in CrashLoopBackOff.
+          description: "Find it: kubectl get pods -A | grep -i crash; then kubectl logs <pod> --previous. Runbook: docs/runbook.md#pod-keeps-crashing"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, expr: 'sum(kube_pod_container_status_waiting_reason{namespace=~"portal-.*",reason="CrashLoopBackOff"}) or vector(0)', instant: true}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]
+
+      - uid: campus-backend-high-cpu
+        title: High CPU on the back-end
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning, team: it-ops}
+        annotations:
+          summary: Back-end pods use more than 80% of their requested CPU.
+          description: "The autoscaler should be adding pods (max 4). Check: kubectl -n portal-backend get hpa. Runbook: docs/runbook.md#high-cpu"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, expr: '100 * sum(rate(container_cpu_usage_seconds_total{namespace="portal-backend",container="api"}[1m])) / sum(kube_pod_container_resource_requests{namespace="portal-backend",container="api",resource="cpu"})', instant: true}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [80]}}]
+
+      - uid: campus-node-not-ready
+        title: Node not ready
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical, team: it-ops}
+        annotations:
+          summary: A cluster node stopped reporting Ready.
+          description: "Check: kubectl get nodes. If it is Worker 2, the API and database are offline. Runbook: docs/runbook.md#node-not-ready"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: prometheus
+            model: {refId: A, expr: 'count(kube_node_status_condition{condition="Ready",status="true"} == 0) or vector(0)', instant: true}
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{evaluator: {type: gt, params: [0]}}]

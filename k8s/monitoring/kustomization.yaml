@@ -1,0 +1,23 @@
+# Applied by Ansible (roles/monitoring) after the Helm charts are installed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+resources:
+  - probes.yaml
+  - alert-receiver.yaml
+
+# The Grafana sidecars load these ConfigMaps: dashboards and alerts live in Git, not in Grafana's database
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: campus-portal-dashboard
+    files: [dashboards/campus-portal-health.json]
+    options:
+      labels: {grafana_dashboard: "1"}
+      annotations: {grafana_folder: Campus Portal}
+  - name: campus-portal-alerts
+    files: [alerts/campus-portal-alerts.yaml]
+    options:
+      labels: {grafana_alert: "1"}
