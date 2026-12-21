@@ -18,7 +18,8 @@ class Settings:
 def load_settings() -> Settings:
     env = os.environ
     return Settings(
-        db_host=env["DB_HOST"],
+        # Same naming as the backup tooling (DATABASE_*)
+        db_host=env["DATABASE_HOST"],
         db_port=int(env.get("DB_PORT", "5432")),
         db_name=env.get("DB_NAME", "portal"),
         db_user=env.get("DB_USER", "portal"),
