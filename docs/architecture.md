@@ -98,7 +98,7 @@ without its own requests and limits.
 |---|---|
 | Replicas | front-end 2; back-end 2–4 (HorizontalPodAutoscaler, 60% CPU target) |
 | Rolling update | `maxSurge: 1`, `maxUnavailable: 0` — a ready pod is removed only after its replacement is ready |
-| Probes | readiness (`/api/health/ready`, checks the database) and liveness on every container |
+| Probes | readiness (`/api/health/ready`: the worker has booted; the database is left out on purpose, so a database outage does not empty the Service) and liveness on every container |
 | Graceful stop | `preStop` sleep on nginx so the Service drops the pod before it stops |
 | Failed release | `progressDeadlineSeconds: 90` makes a crash-looping rollout fail the pipeline instead of hanging |
 

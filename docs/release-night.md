@@ -158,6 +158,11 @@ after   announcements | 3 | 7984d7ede91cdcdbbef2832a99b141c5
 
 ![Grafana during maintenance](images/grafana-maintenance.png)
 
+Two dashboard tiles in this screenshot were wrong, and both are fixed (MR !11):
+*Cluster nodes* showed **1 / 3** because the query subtracted Worker 2 twice (not Ready *and*
+cordoned); the real value was 2 / 3. *Failed requests* showed a green **0%** although the API
+was down, because no traffic at all was shown as 0%; it now shows **No traffic**.
+
 **Two things that did not go to plan**
 
 1. `vmrun.exe` could not be started from the WSL control node (Windows interop returned 126),
@@ -232,8 +237,18 @@ master VM was paged out by VMware.
 - Result: master steady at ~270 MB available instead of ~30 MB. The fix was applied three times
   under the probe: **3,797 requests, 0 failed**; the second Ansible run reported `changed=0`.
 
+**Process.** The change was applied from its branch with `ansible-playbook monitoring.yml`
+before MR !7 was reviewed and merged (02:28), and with no check of the master's free memory.
+The application has a pipeline; the platform layer did not have the same discipline. From then
+on monitoring changes were applied only from `main`, after the merge request.
+
+**Alerting.** No alert fired during this outage: Prometheus, Grafana and the alert receiver run
+on the master, so they went down with it.
+
 **Still open**
 
+- An uptime check from outside the cluster (for example from the control node), so an outage
+  of the master is noticed even when monitoring is down with it.
 - Cap the WSL VM's memory on the host (`.wslconfig`) so the control node cannot squeeze the VMs.
 - Give the master more RAM, or move CoreDNS and monitoring apart, so the control plane is not
   sharing 3 GB with Prometheus and Grafana.
