@@ -1,0 +1,113 @@
+- name: systemd in WSL (services start with the distro)
+  community.general.ini_file:
+    path: /etc/wsl.conf
+    section: boot
+    option: systemd
+    value: "true"
+    mode: "0644"
+  register: wsl_systemd
+  when: ansible_kernel is search('microsoft')
+
+- name: Prerequisites
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, gnupg, jq, make, gettext-base]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Docker apt key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Docker apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    content: >
+      deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
+    mode: "0644"
+  register: docker_repo
+
+- name: Install Docker Engine
+  ansible.builtin.apt:
+    name: "{{ docker_packages }}"
+    state: present
+    update_cache: "{{ docker_repo is changed }}"
+
+- name: Docker daemon settings (Docker Hub mirror, log rotation)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "registry-mirrors": ["https://mirror.gcr.io"],
+        "log-driver": "json-file",
+        "log-opts": {"max-size": "10m", "max-file": "3"}
+      }
+    mode: "0644"
+  notify: Restart docker
+
+- name: Operator can use Docker without sudo
+  ansible.builtin.user:
+    name: "{{ control_user }}"
+    groups: [docker]
+    append: true
+
+- name: GitLab Runner release checksums
+  ansible.builtin.uri:
+    url: "{{ gitlab_runner_base }}/release.sha256"
+    return_content: true
+  register: runner_sums
+
+- name: GitLab Runner binary (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ gitlab_runner_base }}/binaries/gitlab-runner-linux-amd64"
+    dest: /usr/local/bin/gitlab-runner
+    checksum: "sha256:{{ runner_sums.content | regex_search('(?m)^([0-9a-f]{64})\\s+binaries/gitlab-runner-linux-amd64$', '\\1') | first }}"
+    mode: "0755"
+
+- name: gitlab-runner system user
+  ansible.builtin.user:
+    name: gitlab-runner
+    system: true
+    shell: /bin/bash
+    groups: [docker]
+    append: true
+    create_home: true
+
+- name: GitLab Runner service
+  ansible.builtin.command: >-
+    gitlab-runner install --user=gitlab-runner --working-directory=/home/gitlab-runner
+    --config /etc/gitlab-runner/config.toml
+  args:
+    creates: /etc/systemd/system/gitlab-runner.service
+
+# The cluster credential for CI never goes to GitLab: it stays in this file and
+# only the protected deploy runner (main branch and v* tags) mounts it into jobs.
+- name: Deployer token from the cluster
+  ansible.builtin.command: kubectl -n ci get secret gitlab-deployer-token -o jsonpath={.data.token}
+  register: deployer_token
+  changed_when: false
+  become: false
+  no_log: true
+
+- name: Runner config directory
+  ansible.builtin.file:
+    path: /etc/gitlab-runner
+    state: directory
+    mode: "0700"
+
+- name: Kubeconfig for deploy jobs (gitlab-deployer, app namespaces only)
+  ansible.builtin.template:
+    src: deploy-kubeconfig.j2
+    dest: /etc/gitlab-runner/deploy.kubeconfig
+    owner: "10002"    # user of the ci-tools image
+    group: "10002"
+    mode: "0600"
+  no_log: true
+
+- name: Restart the WSL distro to switch on systemd
+  ansible.builtin.debug:
+    msg: "systemd was just enabled: run 'wsl --terminate control-node' on Windows, then start it again."
+  when: wsl_systemd is changed

@@ -1,6 +1,12 @@
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 ARG APP_VERSION=dev
+
+# Pick up Alpine security fixes released after the base image was built
+# (the Trivy gate fails on fixable CRITICAL vulnerabilities)
+USER root
+# hadolint ignore=DL3018
+RUN apk upgrade --no-cache
 
 # Read by the envsubst step of the nginx entrypoint (see default.conf.template)
 ENV APP_VERSION=${APP_VERSION} \

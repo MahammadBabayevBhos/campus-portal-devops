@@ -1,0 +1,8 @@
+control_user: devops
+gitlab_runner_version: v19.7.0
+gitlab_runner_base: "https://gitlab-runner-downloads.s3.amazonaws.com/{{ gitlab_runner_version }}"
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
