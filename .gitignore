@@ -1,0 +1,38 @@
+# Secrets and local config - never committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.kubeconfig
+/kubeconfig
+.kube/
+*.vault-pass
+vault-pass*
+
+# Logs and build output
+*.log
+diagnostics.txt
+junit.xml
+trivy-*.xml
+.trivycache/
+.pip-cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+*.retry
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
