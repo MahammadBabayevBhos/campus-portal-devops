@@ -53,7 +53,7 @@ spec:
               valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
           # Readiness and liveness do not depend on PostgreSQL (see app.py)
           readinessProbe:
-            httpGet: {path: /api/health/ready, port: http}
+            httpGet: {path: /api/health/drill-never-ready, port: http}
             periodSeconds: 3
             failureThreshold: 2
           livenessProbe:
