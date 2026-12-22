@@ -333,12 +333,18 @@ on monitoring changes were applied only from `main`, after the merge request.
 **Alerting.** No alert fired during this outage: Prometheus, Grafana and the alert receiver run
 on the master, so they went down with it.
 
+**Done since**
+
+- 23 Dec: the master has 4 GB instead of 3 GB ([`create-vms.ps1`](../infra/vmware/create-vms.ps1)). The VM was
+  shut down cleanly and restarted; afterwards every pod was Running and the data fingerprint was
+  unchanged. Available memory on the master went from about 200 MB to about 1.7 GB.
+
 **Still open**
 
 - An uptime check from outside the cluster (for example from the control node), so an outage
   of the master is noticed even when monitoring is down with it.
 - Cap the WSL VM's memory on the host (`.wslconfig`) so the control node cannot squeeze the VMs.
-- Give the master more RAM, or move CoreDNS and monitoring apart, so the control plane is not
-  sharing 3 GB with Prometheus and Grafana.
+- Move CoreDNS and monitoring apart, so the control plane does not share the master with
+  Prometheus and Grafana.
 - Add a check to the monitoring role that refuses to upgrade when the master has less than
   ~400 MB available.

@@ -26,7 +26,7 @@ $gateway   = '192.168.111.2'
 
 # MAC addresses are fixed so netplan can match them; 00:50:56:00-3F is VMware's static range.
 $nodes = @(
-    @{ Name = 'k8s-master';  Ip = '192.168.111.10'; Mac = '00:50:56:2a:00:10'; MemMB = 3072; Cpu = 2 },
+    @{ Name = 'k8s-master';  Ip = '192.168.111.10'; Mac = '00:50:56:2a:00:10'; MemMB = 4096; Cpu = 2 },   # 3 GB until 23 Dec, see docs/release-night.md §7
     @{ Name = 'k8s-worker1'; Ip = '192.168.111.11'; Mac = '00:50:56:2a:00:11'; MemMB = 1536; Cpu = 2 },
     @{ Name = 'k8s-worker2'; Ip = '192.168.111.12'; Mac = '00:50:56:2a:00:12'; MemMB = 2048; Cpu = 2 }
 )
