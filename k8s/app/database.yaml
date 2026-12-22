@@ -106,10 +106,18 @@ spec:
               args:
                 - |
                   set -eu
+                  set -o pipefail     # without it a failed pg_dump still left a "valid" empty .gz
                   f=/backups/portal-$(date +%Y%m%d-%H%M%S).sql.gz
-                  pg_dump -h postgres -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$f"
+                  trap 'rm -f "$f.part"' EXIT
+                  # a new pod can start before the network policy lets it reach the database
+                  for i in $(seq 30); do pg_isready -q -h postgres -t 2 && break; sleep 2; done
+                  pg_dump -h postgres -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$f.part"
+                  # an unfinished dump has no end marker
+                  zcat "$f.part" | tail -n 5 | grep -q 'PostgreSQL database dump complete'
+                  mv "$f.part" "$f"
+                  # rotate only after a good dump, so failures never push good dumps out
                   ls -1t /backups/portal-*.sql.gz | tail -n +11 | xargs -r rm -f
-                  echo "backup written: $f ($(du -h "$f" | cut -f1))"
+                  echo "backup written: $f ($(wc -c < "$f") bytes)"
               env:
                 - name: PGPASSWORD
                   valueFrom: {secretKeyRef: {name: postgres-credentials, key: POSTGRES_PASSWORD}}

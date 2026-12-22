@@ -11,7 +11,7 @@ export FRONTEND_IMAGE ?= $(REGISTRY)/frontend:$(SHA)
 export APP_VERSION    ?= $(VERSION)
 export PORTAL_URL     ?= $(PORTAL)
 
-.PHONY: help cluster control-node deploy rollback verify smoke status probe fingerprint load maintenance-start maintenance-end
+.PHONY: help cluster control-node deploy rollback verify smoke status probe fingerprint restore-test load maintenance-start maintenance-end
 
 help:          ## List the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -42,6 +42,9 @@ probe:         ## Live availability check (Ctrl+C prints the summary)
 
 fingerprint:   ## Row count + checksum of the portal data
 	scripts/data-fingerprint.sh
+
+restore-test:  ## Restore a fresh backup into a throwaway DB and compare with live
+	scripts/restore-test.sh
 
 load:          ## CPU load on the back-end for the autoscaling demo
 	scripts/load-test.sh $(PORTAL)
