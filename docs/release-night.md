@@ -82,7 +82,9 @@ answered by v1.1.0.
 
 **Diagnosis.** The deploy job keeps the evidence before anything is rolled back
 ([`collect-diagnostics.sh`](../scripts/collect-diagnostics.sh): pods, rollout history, events and
-the logs of the crashed container). The artifact shows the cause in one line:
+the logs of the crashed container; a copy is kept in
+[`evidence/v1.2.0-diagnostics.txt`](evidence/v1.2.0-diagnostics.txt), since GitLab deletes job
+artifacts after 30 days). The artifact shows the cause in one line:
 
 ```
   File "/app/portal/config.py", line 22, in load_settings
@@ -122,7 +124,8 @@ MR !9, main pipeline [3230584319](https://gitlab.com/mbabayev-devops/campus-port
   so a failed test or scan can never roll back a healthy production.
 
 Rollout under the probe: **1,519 requests, 0 failed**; v1.1.0 and v1.2.1 answered side by side
-for about 15 s (02:50:18–02:50:32). Tagged `v1.2.1`.
+for about 15 s (02:50:18–02:50:32). Tagged `v1.2.1`. The tag message says 1,163 requests: it
+was written at 02:51:29, while the probe (02:46:57–02:52:42) was still running.
 
 ## 6. Worker 2 maintenance
 
@@ -219,6 +222,8 @@ answers, and was merged to main. Pipeline
 | 04:12:11 | Both tiers back on the previous images (`cec3e977`); `Rollback finished` |
 
 The probe ran through the whole drill: **730 requests between 04:09:47 and 04:12:30, 0 failed**.
+The job's `diagnostics.txt` is kept in
+[`evidence/rollback-drill-diagnostics.txt`](evidence/rollback-drill-diagnostics.txt).
 The two old API pods were never removed (`maxUnavailable: 0`). The drill change was then
 reverted in MR !13.
 

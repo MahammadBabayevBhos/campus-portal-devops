@@ -152,7 +152,10 @@ denied everything else (for example `kube-system` and Secrets).
 
 - Containers run as non-root with a read-only root filesystem, no privilege escalation,
   all capabilities dropped and the `RuntimeDefault` seccomp profile.
-- Images are scanned on every change; base images are pinned and patched at build time.
+- Images are scanned on every change, and the Trivy gate stops fixable CRITICAL findings.
+  Base images are pinned to a minor version (`python:3.12-slim`,
+  `nginx-unprivileged:1.31-alpine`, `postgres:17-alpine`), not to a digest, so a rebuild picks
+  up patch releases; the front-end image also runs `apk upgrade` at build time.
 - Secrets (database and Grafana passwords, the Slack webhook URL) live in Ansible Vault and are
   created in the cluster by Ansible; nothing secret is committed in plain text.
   `scripts/set-slack-webhook.sh` adds the webhook URL to the vault without it ever being shown
