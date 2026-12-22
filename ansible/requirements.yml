@@ -3,3 +3,5 @@ collections:
     version: ">=1.5.4"
   - name: community.general
     version: ">=8.3.0"
+  - name: kubernetes.core          # helm module in the monitoring role
+    version: ">=2.4.0,<3.0.0"      # the line tested with ansible-core 2.16

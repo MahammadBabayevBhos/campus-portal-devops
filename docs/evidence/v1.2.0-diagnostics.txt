@@ -1,0 +1,176 @@
+
+===== portal-backend: pods =====
+NAME                       READY   STATUS             RESTARTS      AGE     IP           NODE          NOMINATED NODE   READINESS GATES
+backend-5f96f6c5b7-9mh2q   1/1     Running            0             8m59s   10.42.2.24   k8s-worker2   <none>           <none>
+backend-5f96f6c5b7-tbwz7   1/1     Running            0             8m39s   10.42.2.25   k8s-worker2   <none>           <none>
+backend-685dffc4f4-tgzrp   0/1     CrashLoopBackOff   3 (22s ago)   91s     10.42.2.27   k8s-worker2   <none>           <none>
+
+===== portal-backend: rollout history =====
+4         v1.0.0 (local) pipeline manual
+5         v1.0.0 (194e6000) pipeline 3230351305
+6         v1.1.0 (c48327e6) pipeline 3230403558
+7         v1.1.0 (8c0e6c62) pipeline 3230528985
+8         v1.2.0 (7b22ce9c) pipeline 3230549919
+
+
+===== portal-backend/backend-685dffc4f4-tgzrp: describe (last events) =====
+Events:
+  Type     Reason     Age                 From               Message
+  ----     ------     ----                ----               -------
+  Normal   Scheduled  91s                 default-scheduler  Successfully assigned portal-backend/backend-685dffc4f4-tgzrp to k8s-worker2
+  Normal   Pulling    91s                 kubelet            spec.containers{api}: Pulling image "registry.gitlab.com/mbabayev-devops/campus-portal/backend:7b22ce9c"
+  Normal   Pulled     82s                 kubelet            spec.containers{api}: Successfully pulled image "registry.gitlab.com/mbabayev-devops/campus-portal/backend:7b22ce9c" in 9.079s (9.079s including waiting). Image size: 50946576 bytes.
+  Warning  Unhealthy  75s                 kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy  70s                 kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": read tcp 10.42.2.1:36560->10.42.2.27:8000: read: connection reset by peer
+  Normal   Created    27s (x4 over 82s)   kubelet            spec.containers{api}: Container created
+  Normal   Started    27s (x4 over 81s)   kubelet            spec.containers{api}: Container started
+  Warning  Unhealthy  27s (x10 over 81s)  kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": dial tcp 10.42.2.27:8000: connect: connection refused
+  Normal   Pulled     27s (x3 over 74s)   kubelet            spec.containers{api}: Container image "registry.gitlab.com/mbabayev-devops/campus-portal/backend:7b22ce9c" already present on machine and can be accessed by the pod
+  Warning  Unhealthy  23s                 kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": read tcp 10.42.2.1:38340->10.42.2.27:8000: read: connection reset by peer
+  Warning  BackOff    21s (x6 over 69s)   kubelet            spec.containers{api}: Back-off restarting failed container api in pod backend-685dffc4f4-tgzrp_portal-backend(aa718795-38b1-4f56-bf0e-94c7e6548d3a)
+
+===== portal-backend/backend-685dffc4f4-tgzrp: logs of the crashed container =====
+    self.load_wsgi()
+  File "/usr/local/lib/python3.12/site-packages/gunicorn/workers/base.py", line 147, in load_wsgi
+    self.wsgi = self.app.wsgi()
+                ^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/gunicorn/app/base.py", line 66, in wsgi
+    self.callable = self.load()
+                    ^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/gunicorn/app/wsgiapp.py", line 57, in load
+    return self.load_wsgiapp()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/gunicorn/app/wsgiapp.py", line 47, in load_wsgiapp
+    return util.import_app(self.app_uri)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/gunicorn/util.py", line 370, in import_app
+    mod = importlib.import_module(module)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/importlib/__init__.py", line 90, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1387, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1360, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1331, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 935, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 999, in exec_module
+  File "<frozen importlib._bootstrap>", line 488, in _call_with_frames_removed
+  File "/app/wsgi.py", line 3, in <module>
+    app = create_app()
+          ^^^^^^^^^^^^
+  File "/app/portal/app.py", line 65, in create_app
+    settings = settings or load_settings()
+                           ^^^^^^^^^^^^^^^
+  File "/app/portal/config.py", line 22, in load_settings
+    db_host=env["DATABASE_HOST"],
+            ~~~^^^^^^^^^^^^^^^^^
+  File "<frozen os>", line 715, in __getitem__
+KeyError: 'DATABASE_HOST'
+[2026-12-21 22:39:58 +0000] [7] [INFO] Worker exiting (pid: 7)
+[2026-12-21 22:39:59 +0000] [1] [ERROR] Worker (pid:7) exited with code 3
+[2026-12-21 22:39:59 +0000] [1] [ERROR] Shutting down: Master
+[2026-12-21 22:39:59 +0000] [1] [ERROR] Reason: Worker failed to boot.
+
+===== portal-backend: warning events =====
+20m         Warning   Unhealthy                      pod/backend-6599fb579d-x5858      Readiness probe failed: Get "http://10.42.2.22:8000/api/health/ready": dial tcp 10.42.2.22:8000: connect: connection refused
+20m         Warning   Unhealthy                      pod/backend-6599fb579d-x5858      Readiness probe failed: Get "http://10.42.2.22:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m48s       Warning   Unhealthy                      pod/backend-5f96f6c5b7-9mh2q      Readiness probe failed: Get "http://10.42.2.24:8000/api/health/ready": dial tcp 10.42.2.24:8000: connect: connection refused
+8m38s       Warning   Unhealthy                      pod/backend-5f96f6c5b7-tbwz7      Readiness probe failed: Get "http://10.42.2.25:8000/api/health/ready": dial tcp 10.42.2.25:8000: connect: connection refused
+8m34s       Warning   Unhealthy                      pod/backend-5f96f6c5b7-tbwz7      Readiness probe failed: Get "http://10.42.2.25:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+8m31s       Warning   Unhealthy                      pod/backend-6599fb579d-rj9z4      Readiness probe failed: Get "http://10.42.2.20:8000/api/health/ready": dial tcp 10.42.2.20:8000: connect: connection refused
+8m22s       Warning   Unhealthy                      pod/backend-6599fb579d-5rvx8      Readiness probe failed: Get "http://10.42.2.21:8000/api/health/ready": read tcp 10.42.2.1:33862->10.42.2.21:8000: read: connection reset by peer
+8m19s       Warning   FailedGetResourceMetric        horizontalpodautoscaler/backend   failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+8m19s       Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/backend   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+8m19s       Warning   Unhealthy                      pod/backend-6599fb579d-5rvx8      Readiness probe failed: Get "http://10.42.2.21:8000/api/health/ready": dial tcp 10.42.2.21:8000: connect: connection refused
+75s         Warning   Unhealthy                      pod/backend-685dffc4f4-tgzrp      Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+70s         Warning   Unhealthy                      pod/backend-685dffc4f4-tgzrp      Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": read tcp 10.42.2.1:36560->10.42.2.27:8000: read: connection reset by peer
+27s         Warning   Unhealthy                      pod/backend-685dffc4f4-tgzrp      Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": dial tcp 10.42.2.27:8000: connect: connection refused
+23s         Warning   Unhealthy                      pod/backend-685dffc4f4-tgzrp      Readiness probe failed: Get "http://10.42.2.27:8000/api/health/ready": read tcp 10.42.2.1:38340->10.42.2.27:8000: read: connection reset by peer
+21s         Warning   BackOff                        pod/backend-685dffc4f4-tgzrp      Back-off restarting failed container api in pod backend-685dffc4f4-tgzrp_portal-backend(aa718795-38b1-4f56-bf0e-94c7e6548d3a)
+
+===== portal-frontend: pods =====
+NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+frontend-79b57cddc9-6rvzc   1/1     Running   0          71s   10.42.3.13   k8s-worker1   <none>           <none>
+frontend-79b57cddc9-wvfxt   1/1     Running   0          92s   10.42.3.12   k8s-worker1   <none>           <none>
+
+===== portal-frontend: rollout history =====
+2         v1.0.0 (local) pipeline manual
+3         v1.0.0 (194e6000) pipeline 3230351305
+4         v1.1.0 (c48327e6) pipeline 3230403558
+5         v1.1.0 (8c0e6c62) pipeline 3230528985
+6         v1.2.0 (7b22ce9c) pipeline 3230549919
+
+
+===== portal-frontend: warning events =====
+LAST SEEN   TYPE      REASON                         OBJECT                          MESSAGE
+47m         Warning   Unhealthy                      pod/frontend-79b646f7d5-bd25m   Readiness probe failed: Get "http://10.42.3.8:8080/healthz": dial tcp 10.42.3.8:8080: connect: connection refused
+47m         Warning   Unhealthy                      pod/frontend-6bbdcd446c-6bnbq   Readiness probe failed: Get "http://10.42.3.6:8080/healthz": dial tcp 10.42.3.6:8080: connect: connection refused
+47m         Warning   Unhealthy                      pod/frontend-6bbdcd446c-xkgzp   Readiness probe failed: Get "http://10.42.3.7:8080/healthz": dial tcp 10.42.3.7:8080: connect: connection refused
+35m         Warning   NodeNotReady                   pod/frontend-79b646f7d5-bd25m   Node is not ready
+35m         Warning   NodeNotReady                   pod/frontend-79b646f7d5-5pmfr   Node is not ready
+28m         Warning   FailedToUpdateEndpoint         endpoints/frontend              Failed to update endpoint portal-frontend/frontend: Put "https://127.0.0.1:6444/api/v1/namespaces/portal-frontend/endpoints/frontend": http2: client connection lost
+28m         Warning   FailedToUpdateEndpointSlices   service/frontend                Error updating Endpoint Slices for Service portal-frontend/frontend: failed to update frontend-n4sgv EndpointSlice for Service portal-frontend/frontend: Put "https://127.0.0.1:6444/apis/discovery.k8s.io/v1/namespaces/portal-frontend/endpointslices/frontend-n4sgv": http2: client connection lost
+8m41s       Warning   Unhealthy                      pod/frontend-7cd4b469c6-mk7q7   Readiness probe failed: Get "http://10.42.3.11:8080/healthz": dial tcp 10.42.3.11:8080: connect: connection refused
+8m31s       Warning   Unhealthy                      pod/frontend-79b646f7d5-5pmfr   Readiness probe failed: Get "http://10.42.3.9:8080/healthz": dial tcp 10.42.3.9:8080: connect: connection refused
+77s         Warning   Unhealthy                      pod/frontend-79b57cddc9-wvfxt   Readiness probe failed: Get "http://10.42.3.12:8080/healthz": dial tcp 10.42.3.12:8080: connect: connection refused
+69s         Warning   Unhealthy                      pod/frontend-79b57cddc9-6rvzc   Readiness probe failed: Get "http://10.42.3.13:8080/healthz": dial tcp 10.42.3.13:8080: connect: connection refused
+66s         Warning   Unhealthy                      pod/frontend-7cd4b469c6-xzfgb   Readiness probe failed: Get "http://10.42.3.10:8080/healthz": dial tcp 10.42.3.10:8080: connect: connection refused
+
+===== portal-db: pods =====
+NAME                             READY   STATUS      RESTARTS   AGE     IP           NODE          NOMINATED NODE   READINESS GATES
+postgres-0                       1/1     Running     0          5h35m   10.42.2.11   k8s-worker2   <none>           <none>
+postgres-backup-29964840-2x9vh   0/1     Completed   0          36m     10.42.0.18   k8s-master    <none>           <none>
+pre-deploy-3230528985-9rjw5      0/1     Completed   0          9m8s    10.42.2.23   k8s-worker2   <none>           <none>
+pre-deploy-3230549919-vbtnk      0/1     Completed   0          100s    10.42.2.26   k8s-worker2   <none>           <none>
+
+===== portal-db: rollout history =====
+
+===== portal-db/postgres-backup-29964840-2x9vh: describe (last events) =====
+Events:
+  Type     Reason     Age   From               Message
+  ----     ------     ----  ----               -------
+  Normal   Scheduled  35m   default-scheduler  Successfully assigned portal-db/postgres-backup-29964840-2x9vh to k8s-master
+  Normal   Pulling    35m   kubelet            spec.containers{dump}: Pulling image "postgres:17-alpine"
+  Normal   Pulled     28m   kubelet            spec.containers{dump}: Successfully pulled image "postgres:17-alpine" in 7m30.278s (7m30.653s including waiting). Image size: 120156161 bytes.
+  Warning  Failed     28m   kubelet            spec.containers{dump}: Error: failed to sync secret cache: timed out waiting for the condition
+  Normal   Pulled     27m   kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal   Created    27m   kubelet            spec.containers{dump}: Container created
+  Normal   Started    27m   kubelet            spec.containers{dump}: Container started
+
+===== portal-db/postgres-backup-29964840-2x9vh: logs of the crashed container =====
+pg_dump: error: could not translate host name "postgres" to address: Try again
+backup written: /backups/portal-20261221-221229.sql.gz (4.0K)
+
+===== portal-db/pre-deploy-3230528985-9rjw5: describe (last events) =====
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  9m8s  default-scheduler  Successfully assigned portal-db/pre-deploy-3230528985-9rjw5 to k8s-worker2
+  Normal  Pulled     9m7s  kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal  Created    9m7s  kubelet            spec.containers{dump}: Container created
+  Normal  Started    9m6s  kubelet            spec.containers{dump}: Container started
+
+===== portal-db/pre-deploy-3230528985-9rjw5: logs of the crashed container =====
+backup written: /backups/portal-20261221-223117.sql.gz (4.0K)
+
+===== portal-db/pre-deploy-3230549919-vbtnk: describe (last events) =====
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  101s  default-scheduler  Successfully assigned portal-db/pre-deploy-3230549919-vbtnk to k8s-worker2
+  Normal  Pulled     100s  kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal  Created    100s  kubelet            spec.containers{dump}: Container created
+  Normal  Started    99s   kubelet            spec.containers{dump}: Container started
+
+===== portal-db/pre-deploy-3230549919-vbtnk: logs of the crashed container =====
+backup written: /backups/portal-20261221-223845.sql.gz (4.0K)
+
+===== portal-db: warning events =====
+LAST SEEN   TYPE      REASON                         OBJECT                               MESSAGE
+47m         Warning   UnexpectedJob                  cronjob/postgres-backup              Saw a job that the controller did not create or forgot: pre-deploy-3230403558
+35m         Warning   NodeNotReady                   pod/postgres-0                       Node is not ready
+28m         Warning   FailedToUpdateEndpointSlices   service/postgres                     Error updating Endpoint Slices for Service portal-db/postgres: failed to update postgres-hwqtr EndpointSlice for Service portal-db/postgres: Put "https://127.0.0.1:6444/apis/discovery.k8s.io/v1/namespaces/portal-db/endpointslices/postgres-hwqtr": http2: client connection lost
+28m         Warning   FailedToUpdateEndpoint         endpoints/postgres                   Failed to update endpoint portal-db/postgres: Put "https://127.0.0.1:6444/api/v1/namespaces/portal-db/endpoints/postgres": http2: client connection lost
+28m         Warning   Failed                         pod/postgres-backup-29964840-2x9vh   Error: failed to sync secret cache: timed out waiting for the condition
+9m3s        Warning   UnexpectedJob                  cronjob/postgres-backup              Saw a job that the controller did not create or forgot: pre-deploy-3230528985
+95s         Warning   UnexpectedJob                  cronjob/postgres-backup              Saw a job that the controller did not create or forgot: pre-deploy-3230549919

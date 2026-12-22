@@ -82,6 +82,8 @@ Users are normally not affected: a new pod only replaces an old one once it is r
 
 1. Open the failed job and download the `diagnostics.txt` artifact: pods, rollout history,
    events and the logs of the crashed container. The cause is usually in the last lines.
+   GitLab keeps it for 30 days; copy anything worth keeping to `docs/evidence/`
+   ([example from v1.2.0](evidence/v1.2.0-diagnostics.txt)).
 2. `rollback:production` in the same pipeline should have run. Check what is live:
    ```bash
    kubectl -n portal-backend rollout history deployment/backend | tail -3

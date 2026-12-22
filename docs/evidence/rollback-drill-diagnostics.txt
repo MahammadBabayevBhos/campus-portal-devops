@@ -1,0 +1,162 @@
+
+===== portal-backend: pods =====
+NAME                       READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+backend-5f6c6659d5-trwfw   0/1     Running   0          91s   10.42.2.45   k8s-worker2   <none>           <none>
+backend-c964b4c6d-zdpmw    1/1     Running   0          21m   10.42.2.42   k8s-worker2   <none>           <none>
+backend-c964b4c6d-zskng    1/1     Running   0          21m   10.42.2.43   k8s-worker2   <none>           <none>
+
+===== portal-backend: rollout history =====
+9         v1.1.0 (8c0e6c62) pipeline 3230528985
+10        v1.2.1 (7487c2d2) pipeline 3230584319
+11        v1.2.1 (303d6faa) pipeline 3230715092
+12        v1.2.1 (cec3e977) pipeline 3230752413
+13        v1.2.1 (104a4439) pipeline 3230806496
+
+
+===== portal-backend/backend-5f6c6659d5-trwfw: describe (last events) =====
+Events:
+  Type     Reason     Age                 From               Message
+  ----     ------     ----                ----               -------
+  Normal   Scheduled  91s                 default-scheduler  Successfully assigned portal-backend/backend-5f6c6659d5-trwfw to k8s-worker2
+  Normal   Pulling    91s                 kubelet            spec.containers{api}: Pulling image "registry.gitlab.com/mbabayev-devops/campus-portal/backend:104a4439"
+  Normal   Pulled     82s                 kubelet            spec.containers{api}: Successfully pulled image "registry.gitlab.com/mbabayev-devops/campus-portal/backend:104a4439" in 8.365s (8.365s including waiting). Image size: 50946611 bytes.
+  Normal   Created    82s                 kubelet            spec.containers{api}: Container created
+  Normal   Started    82s                 kubelet            spec.containers{api}: Container started
+  Warning  Unhealthy  82s (x2 over 82s)   kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.45:8000/api/health/drill-never-ready": dial tcp 10.42.2.45:8000: connect: connection refused
+  Warning  Unhealthy  78s                 kubelet            spec.containers{api}: Readiness probe failed: Get "http://10.42.2.45:8000/api/health/drill-never-ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy  13s (x22 over 76s)  kubelet            spec.containers{api}: Readiness probe failed: HTTP probe failed with statuscode: 404
+
+===== portal-backend/backend-5f6c6659d5-trwfw: logs of the crashed container =====
+2026-12-22 00:10:17,885 INFO portal.db database schema ready
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.0.12 "GET /metrics HTTP/1.1" 200 5045 2ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.0.12 "GET /metrics HTTP/1.1" 200 5054 2ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.0.12 "GET /metrics HTTP/1.1" 200 5056 2ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 1ms
+10.42.0.12 "GET /metrics HTTP/1.1" 200 5054 2ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 1ms
+10.42.0.12 "GET /metrics HTTP/1.1" 200 5055 2ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+10.42.2.1 "GET /api/health/live HTTP/1.1" 200 16 0ms
+10.42.2.1 "GET /api/health/drill-never-ready HTTP/1.1" 404 207 0ms
+
+===== portal-backend: warning events =====
+55m         Warning   Unhealthy                      pod/backend-6bcbcf9d69-gzrv6      Readiness probe failed: Get "http://10.42.2.36:8000/api/health/ready": dial tcp 10.42.2.36:8000: connect: connection refused
+55m         Warning   Unhealthy                      pod/backend-6bcbcf9d69-hkp7d      Readiness probe failed: Get "http://10.42.2.37:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+55m         Warning   Unhealthy                      pod/backend-6bcbcf9d69-gzrv6      Readiness probe failed: Get "http://10.42.2.36:8000/api/health/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+36m         Warning   Unhealthy                      pod/backend-595f5cd768-5qplb      Readiness probe failed: Get "http://10.42.2.40:8000/api/health/ready": dial tcp 10.42.2.40:8000: connect: connection refused
+36m         Warning   Unhealthy                      pod/backend-6bcbcf9d69-bj6k8      Readiness probe failed: Get "http://10.42.2.34:8000/api/health/ready": read tcp 10.42.2.1:57468->10.42.2.34:8000: read: connection reset by peer
+36m         Warning   Unhealthy                      pod/backend-6bcbcf9d69-79kkq      Readiness probe failed: Get "http://10.42.2.31:8000/api/health/ready": read tcp 10.42.2.1:33230->10.42.2.31:8000: read: connection reset by peer
+21m         Warning   Unhealthy                      pod/backend-c964b4c6d-zdpmw       Readiness probe failed: Get "http://10.42.2.42:8000/api/health/ready": dial tcp 10.42.2.42:8000: connect: connection refused
+21m         Warning   Unhealthy                      pod/backend-c964b4c6d-zskng       Readiness probe failed: Get "http://10.42.2.43:8000/api/health/ready": dial tcp 10.42.2.43:8000: connect: connection refused
+21m         Warning   Unhealthy                      pod/backend-595f5cd768-5qplb      Readiness probe failed: Get "http://10.42.2.40:8000/api/health/ready": read tcp 10.42.2.1:56456->10.42.2.40:8000: read: connection reset by peer
+21m         Warning   Unhealthy                      pod/backend-595f5cd768-8cq6m      Readiness probe failed: Get "http://10.42.2.39:8000/api/health/ready": dial tcp 10.42.2.39:8000: connect: connection refused
+21m         Warning   FailedGetResourceMetric        horizontalpodautoscaler/backend   failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+21m         Warning   FailedComputeMetricsReplicas   horizontalpodautoscaler/backend   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+82s         Warning   Unhealthy                      pod/backend-5f6c6659d5-trwfw      Readiness probe failed: Get "http://10.42.2.45:8000/api/health/drill-never-ready": dial tcp 10.42.2.45:8000: connect: connection refused
+78s         Warning   Unhealthy                      pod/backend-5f6c6659d5-trwfw      Readiness probe failed: Get "http://10.42.2.45:8000/api/health/drill-never-ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+13s         Warning   Unhealthy                      pod/backend-5f6c6659d5-trwfw      Readiness probe failed: HTTP probe failed with statuscode: 404
+
+===== portal-frontend: pods =====
+NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+frontend-7f64d7568c-bs98k   1/1     Running   0          74s   10.42.3.24   k8s-worker1   <none>           <none>
+frontend-7f64d7568c-l8tw7   1/1     Running   0          92s   10.42.3.23   k8s-worker1   <none>           <none>
+
+===== portal-frontend: rollout history =====
+7         v1.1.0 (8c0e6c62) pipeline 3230528985
+8         v1.2.1 (7487c2d2) pipeline 3230584319
+9         v1.2.1 (303d6faa) pipeline 3230715092
+10        v1.2.1 (cec3e977) pipeline 3230752413
+11        v1.2.1 (104a4439) pipeline 3230806496
+
+
+===== portal-frontend: warning events =====
+LAST SEEN   TYPE      REASON      OBJECT                          MESSAGE
+59m         Warning   Unhealthy   pod/frontend-5c67787b78-lnsvf   Readiness probe failed: Get "http://10.42.3.18:8080/healthz": dial tcp 10.42.3.18:8080: connect: connection refused
+59m         Warning   Unhealthy   pod/frontend-5c67787b78-6q8tt   Readiness probe failed: Get "http://10.42.3.17:8080/healthz": dial tcp 10.42.3.17:8080: connect: connection refused
+36m         Warning   Unhealthy   pod/frontend-6d97fb4b47-wdtpb   Readiness probe failed: Get "http://10.42.3.19:8080/healthz": dial tcp 10.42.3.19:8080: connect: connection refused
+36m         Warning   Unhealthy   pod/frontend-6d97fb4b47-4b5z5   Readiness probe failed: Get "http://10.42.3.20:8080/healthz": dial tcp 10.42.3.20:8080: connect: connection refused
+21m         Warning   Unhealthy   pod/frontend-5bfc449799-cflvc   Readiness probe failed: Get "http://10.42.3.21:8080/healthz": dial tcp 10.42.3.21:8080: connect: connection refused
+21m         Warning   Unhealthy   pod/frontend-5bfc449799-f8mt4   Readiness probe failed: Get "http://10.42.3.22:8080/healthz": dial tcp 10.42.3.22:8080: connect: connection refused
+82s         Warning   Unhealthy   pod/frontend-7f64d7568c-l8tw7   Readiness probe failed: Get "http://10.42.3.23:8080/healthz": dial tcp 10.42.3.23:8080: connect: connection refused
+72s         Warning   Unhealthy   pod/frontend-7f64d7568c-bs98k   Readiness probe failed: Get "http://10.42.3.24:8080/healthz": dial tcp 10.42.3.24:8080: connect: connection refused
+
+===== portal-db: pods =====
+NAME                          READY   STATUS      RESTARTS   AGE    IP           NODE          NOMINATED NODE   READINESS GATES
+postgres-0                    1/1     Running     0          58m    10.42.2.35   k8s-worker2   <none>           <none>
+pre-deploy-3230715092-2rqxl   0/1     Completed   0          36m    10.42.2.38   k8s-worker2   <none>           <none>
+pre-deploy-3230752413-g7prt   0/1     Completed   0          22m    10.42.2.41   k8s-worker2   <none>           <none>
+pre-deploy-3230806496-lw8x6   0/1     Completed   0          101s   10.42.2.44   k8s-worker2   <none>           <none>
+
+===== portal-db: rollout history =====
+
+===== portal-db/pre-deploy-3230715092-2rqxl: describe (last events) =====
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  36m   default-scheduler  Successfully assigned portal-db/pre-deploy-3230715092-2rqxl to k8s-worker2
+  Normal  Pulled     36m   kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal  Created    36m   kubelet            spec.containers{dump}: Container created
+  Normal  Started    36m   kubelet            spec.containers{dump}: Container started
+
+===== portal-db/pre-deploy-3230715092-2rqxl: logs of the crashed container =====
+backup written: /backups/portal-20261221-233448.sql.gz (4.0K)
+
+===== portal-db/pre-deploy-3230752413-g7prt: describe (last events) =====
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  22m   default-scheduler  Successfully assigned portal-db/pre-deploy-3230752413-g7prt to k8s-worker2
+  Normal  Pulled     22m   kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal  Created    22m   kubelet            spec.containers{dump}: Container created
+  Normal  Started    22m   kubelet            spec.containers{dump}: Container started
+
+===== portal-db/pre-deploy-3230752413-g7prt: logs of the crashed container =====
+backup written: /backups/portal-20261221-234931.sql.gz (4.0K)
+
+===== portal-db/pre-deploy-3230806496-lw8x6: describe (last events) =====
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  101s  default-scheduler  Successfully assigned portal-db/pre-deploy-3230806496-lw8x6 to k8s-worker2
+  Normal  Pulled     100s  kubelet            spec.containers{dump}: Container image "postgres:17-alpine" already present on machine and can be accessed by the pod
+  Normal  Created    100s  kubelet            spec.containers{dump}: Container created
+  Normal  Started    99s   kubelet            spec.containers{dump}: Container started
+
+===== portal-db/pre-deploy-3230806496-lw8x6: logs of the crashed container =====
+backup written: /backups/portal-20261222-000957.sql.gz (4.0K)
+
+===== portal-db: warning events =====
+LAST SEEN   TYPE      REASON          OBJECT                    MESSAGE
+58m         Warning   Unhealthy       pod/postgres-0            Readiness probe failed: 127.0.0.1:5432 - no response
+36m         Warning   UnexpectedJob   cronjob/postgres-backup   Saw a job that the controller did not create or forgot: pre-deploy-3230715092
+22m         Warning   UnexpectedJob   cronjob/postgres-backup   Saw a job that the controller did not create or forgot: pre-deploy-3230752413
+95s         Warning   UnexpectedJob   cronjob/postgres-backup   Saw a job that the controller did not create or forgot: pre-deploy-3230806496
