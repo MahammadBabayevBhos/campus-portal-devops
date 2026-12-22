@@ -36,7 +36,7 @@ flowchart LR
 
 | Machine | Role | Runs |
 |---|---|---|
-| k8s-master (VM, 3 GB) | k3s server, NFS server | control plane, CoreDNS, monitoring stack, NFS exports for the database and its backups |
+| k8s-master (VM, 4 GB) | k3s server, NFS server | control plane, CoreDNS, monitoring stack, NFS exports for the database and its backups |
 | k8s-worker1 (VM, 1.5 GB) | front-end node | 2 × frontend. Tainted `app=frontend:NoSchedule`, so nothing else lands there |
 | k8s-worker2 (VM, 2 GB) | back-end node | 2–4 × backend, postgres, backup jobs. Labelled `app=backend`; both workloads use `nodeSelector: {app: backend}` |
 | control node (WSL) | operations | Ansible, `kubectl`, two GitLab Runners, `make` shortcuts |
@@ -137,7 +137,7 @@ denied everything else (for example `kube-system` and Secrets).
 
 ## Monitoring
 
-- **kube-prometheus-stack** trimmed for a 3 GB master: Prometheus (3 days / 2 GB retention),
+- **kube-prometheus-stack** trimmed for a small master: Prometheus (3 days / 2 GB retention),
   Grafana, kube-state-metrics, node-exporter. The chart's stock rules and dashboards are off.
 - **Blackbox exporter** checks the portal every 15 s through the front-end Service, both the
   page and the full chain (front-end → API → database).

@@ -58,7 +58,7 @@ control node's SSH key, password login and root login off. Packages are left to 
 
 | VM | IP | RAM | Role |
 |---|---|---|---|
-| `k8s-master` | 192.168.111.10 | 3 GB | k3s server, NFS server, monitoring |
+| `k8s-master` | 192.168.111.10 | 4 GB | k3s server, NFS server, monitoring (3 GB until 23 Dec) |
 | `k8s-worker1` | 192.168.111.11 | 1.5 GB | front-end only |
 | `k8s-worker2` | 192.168.111.12 | 2 GB | back-end and database |
 
@@ -306,7 +306,7 @@ Proof: [releases](https://gitlab.com/mbabayev-devops/campus-portal/-/releases)
 
 Role [`monitoring`](ansible/roles/monitoring/tasks/main.yml) installs Helm `v4.3.3` and the
 `kube-prometheus-stack` chart `96.9.1` with [values](k8s/monitoring/kube-prometheus-stack.values.yaml)
-trimmed for a 3 GB master: Prometheus (15 s scrape, 3 days / 2 GB retention on the master's local
+trimmed for a small master: Prometheus (15 s scrape, 3 days / 2 GB retention on the master's local
 disk), Grafana on NodePort 30300, kube-state-metrics, node-exporter on every node. Alertmanager
 and the chart's stock rules and dashboards are off.
 

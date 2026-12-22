@@ -9,7 +9,7 @@ crds:
 
 # The chart's built-in recording/alerting rules and its ~25 stock dashboards are
 # off: alerting is done by the Grafana rules in alerts/, the Campus Portal
-# dashboard uses raw metrics only, and the master (3 GB) has no memory to spare.
+# dashboard uses raw metrics only, and the master has little memory to spare.
 defaultRules:
   create: false
 
