@@ -204,6 +204,24 @@ The autoscaler added two pods within 30 s and removed them one at a time after t
 The Grafana alert **"High CPU on the back-end"** fired at 03:17:20 and resolved at 03:19:20,
 so all four alert rules have now fired on a real event.
 
+## Rollback drill (04:06)
+
+On v1.2.0 the `rollback:production` job was skipped, and the fix in MR !9 had never run for
+real. So it was tested on purpose: MR !12 changed the API readiness probe to a path that never
+answers, and was merged to main. Pipeline
+[3230806496](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230806496):
+
+| Time | What happened |
+|---|---|
+| 04:09:47 | `deploy:production` applies the drill release; one new API pod starts and never becomes ready |
+| 04:11:33 | `deployment "backend" exceeded its progress deadline`; the job saves `diagnostics.txt` and fails |
+| 04:11:43 | **`rollback:production` starts on its own** |
+| 04:12:11 | Both tiers back on the previous images (`cec3e977`); `Rollback finished` |
+
+The probe ran through the whole drill: **730 requests between 04:09:47 and 04:12:30, 0 failed**.
+The two old API pods were never removed (`maxUnavailable: 0`). The drill change was then
+reverted in MR !13.
+
 ## 7. Incident: master out of memory after a monitoring change
 
 **Impact.** Portal requests failed from 01:56:36 until about 02:12 (64 of 161 probe requests
