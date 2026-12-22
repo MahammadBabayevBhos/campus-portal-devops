@@ -279,6 +279,10 @@ Grafana's test button: `scripts/load-test.sh` with 6 clients for 4 minutes.
 
 All requests during the test returned 200 (about 24 per second at the peak).
 
+![Slack channel portal-alerts](images/slack-alert.png)
+
+*Both messages in Slack `#portal-alerts`: firing at 00:38, resolved at 00:41.*
+
 ![Grafana during the load test](images/grafana-load-slack-test.png)
 
 *API requests, the autoscaler going 2 → 4 → 2 and back-end CPU against the 60% target.*

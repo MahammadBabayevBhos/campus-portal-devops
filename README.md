@@ -352,7 +352,8 @@ Every notification goes to Slack `#portal-alerts` (webhook URL from the vault) a
 Proof: all four rules fired on real events (items 31, 33, 27). Slack delivery was tested on 23 Dec:
 a 4-minute load test (00:36–00:40) moved *High CPU on the back-end* to Pending at 00:36:50 and Firing
 at 00:37:50; Grafana delivered it to Slack at 00:38:00 with no error, the alert-receiver got it too,
-and the *Resolved* message followed at 00:41 ([Slack alert test](docs/release-night.md#slack-alert-test-23-dec-0036)).
+and the *Resolved* message followed at 00:41 ([Slack alert test](docs/release-night.md#slack-alert-test-23-dec-0036),
+[screenshot](docs/images/slack-alert.png)).
 
 ### 27. Back-end autoscaling **(bonus)**
 
