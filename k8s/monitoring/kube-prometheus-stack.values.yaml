@@ -74,6 +74,10 @@ grafana:
     existingSecret: grafana-admin       # created by Ansible from the vault
     userKey: admin-user
     passwordKey: admin-password
+  # Slack webhook for the alert contact point (alerts/campus-portal-alerts.yaml)
+  envValueFrom:
+    SLACK_WEBHOOK_URL:
+      secretKeyRef: {name: grafana-alerting, key: slack-webhook-url}   # created by Ansible from the vault
   service:
     type: NodePort
     nodePort: 30300

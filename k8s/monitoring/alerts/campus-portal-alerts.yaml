@@ -1,12 +1,19 @@
 # Grafana-managed alerts, provisioned by the Grafana sidecar (label grafana_alert).
-# Notifications go to an in-cluster webhook receiver, so they work without internet:
-#   kubectl -n monitoring logs deploy/alert-receiver -f
+# Every notification goes to two places:
+#   - Slack (#portal-alerts); the webhook URL comes from the grafana-alerting Secret,
+#     which Ansible creates from the vault, and reaches Grafana as an environment variable
+#   - an in-cluster webhook receiver, which keeps working without internet:
+#       kubectl -n monitoring logs deploy/alert-receiver -f
 apiVersion: 1
 
 contactPoints:
   - orgId: 1
     name: campus-ops
     receivers:
+      - uid: campus-ops-slack
+        type: slack
+        settings:
+          url: $SLACK_WEBHOOK_URL
       - uid: campus-ops-webhook
         type: webhook
         settings:

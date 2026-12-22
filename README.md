@@ -37,7 +37,7 @@ Final project of the DevOps course (CE22, BHOS) — *Campus Portal Go-Live*.
 | Diagnose and roll back a broken release | deploy fails on the progress deadline, `diagnostics.txt`, `rollback.sh` | [v1.2.0](docs/release-night.md#4-v120--a-broken-release) |
 | Worker 2 maintenance without data loss | `make maintenance-start` / `maintenance-end` with a data fingerprint | identical fingerprint |
 | **Bonus**: Trivy gate on CRITICAL | `scan:*` jobs fail on fixable CRITICAL vulnerabilities | [red pipeline](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines/3230322057) |
-| **Bonus**: Grafana alert (CPU / crashing pod) | 4 Grafana-managed rules, including high CPU and CrashLoopBackOff | fired during v1.2.0 and the maintenance |
+| **Bonus**: Grafana alert (CPU / crashing pod) | 4 Grafana-managed rules, including high CPU and CrashLoopBackOff; sent to Slack `#portal-alerts` and an in-cluster receiver | fired during v1.2.0 and the maintenance |
 | **Bonus**: back-end autoscaling | HorizontalPodAutoscaler, 2–4 pods at 60% CPU | [2 → 4 pods in 30 s under load](docs/release-night.md#autoscaling-test-0315) |
 
 ## Getting started

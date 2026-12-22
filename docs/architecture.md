@@ -143,14 +143,17 @@ denied everything else (for example `kube-system` and Secrets).
   page and the full chain (front-end → API → database).
 - **Dashboard** *Campus Portal — Health*: status tiles, availability timeline, requests and
   latency, running versions, restarts, node CPU/memory, autoscaler and quota usage.
-- **Alerts** (Grafana-managed, delivered to the in-cluster `alert-receiver` webhook):
-  portal down (1 min), pod crash-looping (30 s), back-end CPU above 80% of request (1 min),
-  node not ready (1 min). What to do for each one is in the [runbook](runbook.md).
+- **Alerts** (Grafana-managed): portal down (1 min), pod crash-looping (30 s), back-end CPU
+  above 80% of request (1 min), node not ready (1 min). What to do for each one is in the
+  [runbook](runbook.md). Every notification goes to Slack `#portal-alerts` and to the in-cluster
+  `alert-receiver` webhook, which keeps working when there is no internet.
 
 ## Security notes
 
 - Containers run as non-root with a read-only root filesystem, no privilege escalation,
   all capabilities dropped and the `RuntimeDefault` seccomp profile.
 - Images are scanned on every change; base images are pinned and patched at build time.
-- Secrets (database and Grafana passwords) live in Ansible Vault and are created in the
-  cluster by Ansible; nothing secret is committed in plain text.
+- Secrets (database and Grafana passwords, the Slack webhook URL) live in Ansible Vault and are
+  created in the cluster by Ansible; nothing secret is committed in plain text.
+  `scripts/set-slack-webhook.sh` adds the webhook URL to the vault without it ever being shown
+  or written to disk unencrypted.

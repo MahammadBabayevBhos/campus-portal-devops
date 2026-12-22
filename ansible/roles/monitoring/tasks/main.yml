@@ -43,6 +43,26 @@
   changed_when: "'unchanged' not in grafana_secret.stdout"
   no_log: true
 
+- name: Slack webhook URL is in the vault
+  ansible.builtin.assert:
+    that: vault_slack_webhook_url is defined
+    fail_msg: "Run scripts/set-slack-webhook.sh first (stores the Slack webhook URL in the vault)."
+    quiet: true
+
+- name: Slack webhook for Grafana alerts (from Ansible Vault)
+  ansible.builtin.shell: |
+    set -o pipefail
+    kubectl -n {{ ns_monitoring }} create secret generic grafana-alerting \
+      --from-literal=slack-webhook-url="$SLACK_WEBHOOK_URL" \
+      --dry-run=client -o yaml | kubectl apply -f -
+  args:
+    executable: /bin/bash
+  environment:
+    SLACK_WEBHOOK_URL: "{{ vault_slack_webhook_url }}"
+  register: slack_secret
+  changed_when: "'unchanged' not in slack_secret.stdout"
+  no_log: true
+
 # Grafana runs with the Recreate strategy (see the values file). An install made
 # with RollingUpdate keeps its rollingUpdate block, which the API server rejects
 # for Recreate, so existing installs are switched over once before the upgrade.
@@ -69,6 +89,16 @@
     values_files: ["{{ monitoring_dir }}/kube-prometheus-stack.values.yaml"]
     wait: true
     wait_timeout: 15m
+  register: kps_release
+
+# Grafana reads the webhook URL at start-up. A new URL with no chart change
+# would otherwise wait for the next restart.
+- name: Restart Grafana for a new Slack webhook URL
+  ansible.builtin.shell: |
+    kubectl -n {{ ns_monitoring }} rollout restart deployment kps-grafana
+    kubectl -n {{ ns_monitoring }} rollout status deployment kps-grafana --timeout=10m
+  when: slack_secret is changed and kps_release is not changed
+  changed_when: true
 
 - name: Blackbox exporter (synthetic checks of the portal)
   kubernetes.core.helm:

@@ -3,10 +3,18 @@
 What to do when a Grafana alert fires. Every command runs on the control node
 (`kubectl` there uses the admin kubeconfig written by Ansible).
 
-Alert notifications are visible with:
+Alert notifications arrive in Slack `#portal-alerts`. Without internet they are still visible in
+the cluster:
 
 ```bash
 kubectl -n monitoring logs deploy/alert-receiver -f
+```
+
+New or changed Slack webhook URL (it is stored only in the encrypted vault):
+
+```bash
+make slack-webhook       # paste the URL; it is not echoed
+make monitoring          # creates the Secret and restarts Grafana with it
 ```
 
 ## Portal is down
