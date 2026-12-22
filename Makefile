@@ -5,6 +5,7 @@ REGISTRY  ?= registry.gitlab.com/mbabayev-devops/campus-portal
 SHA       ?= $(shell git rev-parse --short=8 HEAD)
 VERSION   ?= $(shell cat VERSION)
 PORTAL    ?= http://192.168.111.11:30080
+LOAD_SECONDS ?= 240
 
 export BACKEND_IMAGE  ?= $(REGISTRY)/backend:$(SHA)
 export FRONTEND_IMAGE ?= $(REGISTRY)/frontend:$(SHA)
@@ -53,7 +54,7 @@ restore-test:  ## Restore a fresh backup into a throwaway DB and compare with li
 	scripts/restore-test.sh
 
 load:          ## CPU load on the back-end for the autoscaling demo
-	scripts/load-test.sh $(PORTAL)
+	scripts/load-test.sh $(PORTAL) $(LOAD_SECONDS)
 
 maintenance-start: ## Drain Worker 2 and shut it down
 	scripts/maintenance-worker2.sh start

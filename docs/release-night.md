@@ -192,7 +192,7 @@ One pod of each tier deleted while the probe was running
 
 ## Autoscaling test (03:15)
 
-`make load`: 6 clients for 150 s on `/api/work`, a CPU-bound endpoint.
+`scripts/load-test.sh` with 6 clients for 150 s on `/api/work`, a CPU-bound endpoint.
 
 | Time | Back-end CPU (of request) | Pods |
 |---|---|---|

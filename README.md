@@ -361,7 +361,7 @@ HorizontalPodAutoscaler in [`backend.yaml`](k8s/app/backend.yaml): 2–4 pods, t
 CPU request. Scale-up adds up to 2 pods per 15 s with no wait; scale-down removes 1 pod per 30 s
 after a 60 s window. The back-end quota has room for 4 pods plus a surge pod.
 
-Proof: `make load` (6 clients for 150 s on `/api/work`) at 03:15: 2 → 4 pods within 30 s at 434%
+Proof: a load test (6 clients for 150 s on `/api/work`) at 03:15: 2 → 4 pods within 30 s at 434%
 CPU, back to 2 at 03:20:15; *High CPU on the back-end* fired at 03:17:20
 ([autoscaling test](docs/release-night.md#autoscaling-test-0315)).
 
@@ -489,11 +489,11 @@ Screenshots of pipelines, jobs, releases, the portal and Grafana are in [`docs/i
 
 ### 39. Live demo
 
-[`docs/demo.md`](docs/demo.md): 15 minutes, about 7 of slides and 8 live. Live: the cluster built by
-Ansible and the quota refusing a NodePort for the API; pipeline history (red Trivy run, red v1.2.0
-with diagnostics, releases); a pod deleted under `make probe` with the fingerprint unchanged; the
-dashboard and `make load` until *High CPU* reaches Slack. In reserve: a live zero-downtime release,
-`make restore-test`, Worker 2 maintenance.
+[`docs/demo.md`](docs/demo.md): 15 minutes, about 9 of slides (18) and 6 live. Live: `make load`
+first (240 s), then the cluster built by Ansible and the quota refusing a NodePort for the API; the
+autoscaler going 2 → 4 and *High CPU* arriving in Slack; a pod deleted under `make probe` with the
+fingerprint unchanged. In reserve: `make restore-test`, the pipeline history in GitLab, a live
+zero-downtime release, Worker 2 maintenance.
 
 ## Requirements and where they are met
 
