@@ -11,7 +11,7 @@ export FRONTEND_IMAGE ?= $(REGISTRY)/frontend:$(SHA)
 export APP_VERSION    ?= $(VERSION)
 export PORTAL_URL     ?= $(PORTAL)
 
-.PHONY: help cluster control-node deploy rollback verify smoke status probe fingerprint restore-test load maintenance-start maintenance-end
+.PHONY: help cluster control-node monitoring slack-webhook deploy rollback verify smoke status probe fingerprint restore-test load maintenance-start maintenance-end
 
 help:          ## List the targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -21,6 +21,12 @@ cluster:       ## Prepare the three nodes and the platform layer (Ansible)
 
 control-node:  ## Docker + GitLab Runner on this machine (Ansible)
 	cd ansible && ansible-playbook control-node.yml
+
+monitoring:    ## Prometheus, Grafana, dashboard and alerts only (Ansible)
+	cd ansible && ansible-playbook monitoring.yml
+
+slack-webhook: ## Store the Slack webhook URL for alerts in the vault
+	scripts/set-slack-webhook.sh
 
 deploy:        ## Deploy the current commit's images (same script as CI)
 	scripts/deploy.sh
