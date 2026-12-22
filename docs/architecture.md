@@ -88,7 +88,11 @@ without its own requests and limits.
 - PostgreSQL 17 runs as a StatefulSet with its data on an NFS PersistentVolume exported by the
   master. Deleting the pod, or the whole Worker 2 VM, does not touch the data.
 - `deploy.sh` takes a `pg_dump` (Job from the `postgres-backup` CronJob) **before every deploy**;
-  the CronJob also runs nightly at 02:00. Dumps go to the second NFS export.
+  the CronJob also runs nightly at 02:00. Dumps go to the second NFS export. A dump is kept only
+  if it finished (`pipefail` plus the end marker check), and the 10 newest are kept.
+- `make restore-test` restores a fresh dump into a throwaway PostgreSQL and compares it with the
+  live data ([restore test](release-night.md#backup-restore-test-22-dec-1603)). Dumps sit on the
+  master's disk, the same as the data: they protect against mistakes, not against losing the master.
 - [`scripts/data-fingerprint.sh`](../scripts/data-fingerprint.sh) prints row counts and an MD5 of
   the data. Same output before and after an event = nothing lost.
 

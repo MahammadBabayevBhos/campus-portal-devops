@@ -222,6 +222,42 @@ The probe ran through the whole drill: **730 requests between 04:09:47 and 04:12
 The two old API pods were never removed (`maxUnavailable: 0`). The drill change was then
 reverted in MR !13.
 
+## Backup restore test (22 Dec, 16:03)
+
+A backup only counts once it has been restored, and until now none had been. `make restore-test`
+([`scripts/restore-test.sh`](../scripts/restore-test.sh)) takes a fresh dump, restores it into a
+throwaway PostgreSQL in a Job on Worker 2 (own empty data directory, no network, so the live
+database is never touched) and compares the result with the live fingerprint.
+
+The first run passed. The next two runs failed, and they found a real bug:
+
+| Time | What happened |
+|---|---|
+| 16:03:51 | Dump 1212 bytes, restored, data identical to live |
+| 16:04:38 | `pg_dump: connection to server at "postgres" … failed: Connection refused`, yet the Job **succeeded** and logged `backup written` |
+| 16:05:16 | Same again; both files were 20-byte empty gzip archives |
+
+- **Why the Job succeeded:** `pg_dump | gzip > file` returns gzip's exit code, so a failed dump
+  still produced a "valid" empty archive.
+- **Why it mattered:** rotation keeps the 10 newest files, so a run of empty dumps would have
+  pushed every good backup out.
+- **Why the connection was refused:** most likely the new pod started before the network policy
+  controller allowed its IP through to PostgreSQL. The first dump of the night did not hit it,
+  later ones did.
+
+Fix in [`database.yaml`](../k8s/app/database.yaml):
+
+- `set -o pipefail`;
+- wait until `pg_isready` answers, up to 60 s;
+- write to `.part`, and only keep the file if it ends with `PostgreSQL database dump complete`;
+- rotate only after a good dump.
+
+The restore test now also fails if any kept dump lacks that end marker.
+
+Checked before merging with one-off Jobs built from the new template; the live CronJob was not
+touched. Three runs wrote 1211–1212 bytes each. A Job the network policy blocks now **fails**
+and leaves no file. The two empty dumps were deleted.
+
 ## 7. Incident: master out of memory after a monitoring change
 
 **Impact.** Portal requests failed from 01:56:36 until about 02:12 (64 of 161 probe requests

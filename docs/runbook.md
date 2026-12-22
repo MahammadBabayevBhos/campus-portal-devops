@@ -111,3 +111,25 @@ Quick relief: `kubectl -n monitoring scale deploy kps-grafana --replicas=0`, the
 once the master has recovered. On the laptop, free memory for the VMs
 (`wsl -d control-node -u root -- sh -c "echo 3 > /proc/sys/vm/drop_caches"`).
 Never run two Grafana pods at once (the chart uses the Recreate strategy for that reason).
+
+## Restore the database from a backup
+
+Check first that the backups restore (safe at any time, the live database is not touched):
+
+```bash
+make restore-test        # fresh dump → throwaway PostgreSQL → compare with live
+```
+
+Real restore into the live database. This has not been drilled; only the restore step itself is
+what `restore-test` runs. The old database is renamed, not dropped, so it can be put back.
+
+```bash
+F=portal-YYYYMMDD-HHMMSS.sql.gz     # sudo ls -lt /srv/nfs/campus/backups on the master
+kubectl -n portal-backend scale deploy backend --replicas=0      # stop writers
+kubectl -n portal-db exec statefulset/postgres -c postgres -- \
+  sh -c 'psql -U portal -d postgres -c "ALTER DATABASE portal RENAME TO portal_old" && createdb -U portal portal'
+ssh devops@192.168.111.10 "sudo cat /srv/nfs/campus/backups/$F" | gunzip \
+  | kubectl -n portal-db exec -i statefulset/postgres -c postgres -- psql -U portal -d portal -q -v ON_ERROR_STOP=1
+make fingerprint
+kubectl -n portal-backend scale deploy backend --replicas=2
+```

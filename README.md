@@ -29,7 +29,7 @@ Final project of the DevOps course (CE22, BHOS) — *Campus Portal Go-Live*.
 | Back-end and DB on the node labelled `app=backend` | `nodeSelector: {app: backend}` in [`backend.yaml`](k8s/app/backend.yaml) and [`database.yaml`](k8s/app/database.yaml) | `make verify` |
 | One namespace and ResourceQuota per tier | `portal-frontend`, `portal-backend`, `portal-db` — [`quotas.yaml`](k8s/platform/quotas.yaml) | `make verify` |
 | Front-end reachable, back-end and DB not | NodePort 30080 for the front-end only; ClusterIP, `services.nodeports: "0"` and default-deny [NetworkPolicies](k8s/platform/network-policies.yaml) for the rest | `make verify` |
-| DB data survives pod deletion | StatefulSet on an NFS PersistentVolume; backup before every deploy | [pod failure test](docs/release-night.md#pod-failure-test-0312), [maintenance](docs/release-night.md#6-worker-2-maintenance) |
+| DB data survives pod deletion | StatefulSet on an NFS PersistentVolume; backup before every deploy, restore tested | [pod failure test](docs/release-night.md#pod-failure-test-0312), [maintenance](docs/release-night.md#6-worker-2-maintenance), [restore test](docs/release-night.md#backup-restore-test-22-dec-1603) |
 | App stays up if one front-end or back-end pod fails | 2+ replicas, readiness probes, `maxUnavailable: 0` | [pod failure test](docs/release-night.md#pod-failure-test-0312): 0 failed requests |
 | CI builds, tests and deploys every change | [`.gitlab-ci.yml`](.gitlab-ci.yml): lint → test → build → scan → deploy → verify → rollback | [Pipelines](https://gitlab.com/mbabayev-devops/campus-portal/-/pipelines) |
 | Prometheus + Grafana health dashboard | [`k8s/monitoring`](k8s/monitoring) | [screenshot](docs/images/grafana-release-v1.2.png) |
