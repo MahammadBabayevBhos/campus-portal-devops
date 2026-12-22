@@ -263,6 +263,31 @@ Checked before merging with one-off Jobs built from the new template; the live C
 touched. Three runs wrote 1211–1212 bytes each. A Job the network policy blocks now **fails**
 and leaves no file. The two empty dumps were deleted.
 
+## Slack alert test (23 Dec, 00:36)
+
+After alerts were connected to Slack (MR !15), a real alert was raised instead of relying on
+Grafana's test button: `scripts/load-test.sh` with 6 clients for 4 minutes.
+
+| Time | What happened |
+|---|---|
+| 00:36:09 | Load starts; within a minute the autoscaler goes from 2 to 4 API pods |
+| 00:36:50 | *High CPU on the back-end* is Pending (API CPU at ~340% of its request) |
+| 00:37:50 | Firing after the rule's 1 minute |
+| 00:38:00 | Grafana delivers it to Slack (no error) and to the in-cluster alert-receiver |
+| 00:40:09 | Load ends |
+| 00:41 | The *Resolved* message arrives in Slack |
+
+All requests during the test returned 200 (about 24 per second at the peak).
+
+![Grafana during the load test](images/grafana-load-slack-test.png)
+
+*API requests, the autoscaler going 2 → 4 → 2 and back-end CPU against the 60% target.*
+
+![Contact point campus-ops](images/grafana-contact-points.png)
+
+*The provisioned contact point `campus-ops`: Slack and the in-cluster webhook, each with its last
+delivery. The webhook URL itself is not shown anywhere: it lives in Ansible Vault.*
+
 ## 7. Incident: master out of memory after a monitoring change
 
 **Impact.** Portal requests failed from 01:56:36 until about 02:12 (64 of 161 probe requests
