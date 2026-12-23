@@ -9,6 +9,10 @@ GitLab CI/CD, and watched by Prometheus and Grafana.
 
 Final project of the DevOps course (CE22, BHOS) — *Campus Portal Go-Live*.
 
+The project was developed on GitLab: the merge requests (`!1`–`!19`), pipelines, releases and image
+registry are in the [GitLab project](https://gitlab.com/mbabayev-devops/campus-portal). This
+repository holds the same code with its full commit history and tags.
+
 ![Portal](docs/images/portal-after-maintenance.png)
 
 | Document | |
@@ -18,6 +22,7 @@ Final project of the DevOps course (CE22, BHOS) — *Campus Portal Go-Live*.
 | [Runbook](docs/runbook.md) | what to do when an alert fires |
 | [Demo script](docs/demo.md) | the 15-minute live demo, step by step |
 | [Evidence](docs/evidence) | saved `diagnostics.txt` of the failed releases |
+| [Presentation](docs/presentation/campus-portal-go-live.pdf) | 18 slides, PDF ([PowerPoint](docs/presentation/campus-portal-go-live.pptx) with speaker notes) |
 
 ## What was built, step by step
 
@@ -29,7 +34,7 @@ marked **(bonus)**. All times are local (UTC+4).
 
 ### 1. Git repository and merge requests
 
-Everything is in this GitLab project: application, Dockerfiles, Ansible, Kubernetes manifests,
+Everything is in one Git repository: application, Dockerfiles, Ansible, Kubernetes manifests,
 pipeline and docs. Every change went from a feature branch through a merge request into `main`:
 MRs !1–!4 added the app, node provisioning, the manifests and monitoring; !5 added the pipeline;
 !6–!13 are the release-night changes, fixes and docs; !14–!17 came after it (restore test,
@@ -562,7 +567,7 @@ k8s/          platform (namespaces, quotas, policies, RBAC, storage), app, monit
 scripts/      deploy, rollback, smoke/verify, probe, fingerprint, maintenance, diagnostics, restore test
 ci/           CI tools image and the cluster CA used by the deploy kubeconfig
 infra/        VMware VM creation with cloud-init
-docs/         architecture, release-night report, runbook, demo script, evidence, screenshots
+docs/         architecture, release-night report, runbook, demo script, evidence, screenshots, presentation
 compose.yml   local run of the three tiers
 Makefile      operations shortcuts for the control node
 VERSION       version the images are built and released with
